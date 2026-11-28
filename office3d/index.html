@@ -119,6 +119,14 @@ main{grid-template-columns:minmax(0,1fr) 310px}
   .inspector{border-right:0}.ev{font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){.bub,.ban,.toast{animation:none!important;transition:none!important}}
+#boss[aria-pressed="true"],#autoSky[aria-pressed="true"]{background:#ffe36b;color:#111}
+@media(min-width:521px){.tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 190px)}}
+.boss-prompt{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;min-height:44px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
+.boss-prompt[hidden]{display:none}
+@media(max-width:860px){.boss-prompt{bottom:190px}}
+.problem{display:flex;gap:6px;align-items:flex-start;margin-top:8px;font-size:12.5px;line-height:1.5}
+.problem>span:last-child{min-width:0;overflow-wrap:anywhere}
+.sev{flex:none;font:10px Silkscreen,monospace;padding:1px 6px;border-radius:4px}
 </style>
 <script type="importmap">
 { "imports": {
@@ -152,7 +160,7 @@ main{grid-template-columns:minmax(0,1fr) 310px}
   <g class="theme-stars"><path d="m17 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1Zm22 12 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/><circle cx="10" cy="28" r="1"/><circle cx="29" cy="9" r="1"/><circle cx="47" cy="16" r="1.2"/></g>
   <g class="theme-thumb"><circle class="theme-ring" r="36"/><circle class="theme-ring" r="29"/><circle class="theme-ring" r="23"/><circle class="theme-disc" r="17"/><g class="theme-craters"><circle cx="-6" cy="2" r="5"/><circle cx="5" cy="-7" r="3"/><circle cx="7" cy="6" r="3.5"/></g></g>
   <rect class="theme-rim" x="1" y="1" width="94" height="42" rx="21" />
-</svg></button><button type="button" class="tool" id="quality" aria-label="High graphics quality" aria-pressed="true">HIGH</button><button class="tool" id="desks" title="See the detailed workstations">DESKS</button><button class="tool" id="fit" title="Reset the camera to the office overview (Home)">⤢ OVERVIEW</button></div>
+</svg></button><button type="button" class="tool" id="autoSky" aria-pressed="false" title="Follow the real time of day">AUTO SKY</button><button type="button" class="tool" id="boss" aria-pressed="false" title="Boss mode (B)">BOSS</button><button type="button" class="tool" id="quality" aria-label="High graphics quality" aria-pressed="true">HIGH</button><button class="tool" id="desks" title="See the detailed workstations">DESKS</button><button class="tool" id="fit" title="Reset the camera to the office overview (Home)">⤢ OVERVIEW</button></div>
     <div class="navigation" role="group" aria-label="Camera navigation">
       <div class="nav-buttons">
         <button class="tool" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
@@ -167,6 +175,7 @@ main{grid-template-columns:minmax(0,1fr) 310px}
       </div>
       <div class="nav-hint" id="navHint">Drag to rotate · Right-drag to move · Scroll to zoom · WASD / arrows</div>
     </div>
+    <button type="button" class="tool boss-prompt" id="bossPrompt" hidden></button>
     <div class="toast" id="toast"></div>
     <div class="loading" id="loading">LOADING THE OFFICE…</div>
   </div>
@@ -176,7 +185,7 @@ main{grid-template-columns:minmax(0,1fr) 310px}
       <button type="button" class="tool" data-panel="activity" aria-controls="activityPanel" aria-pressed="false">Activity</button>
     </div>
     <div class="inspector" id="insp"></div>
-    <div class="feed" id="activityPanel"><h3>ACTIVITY</h3><div id="feed"></div></div>
+    <div class="feed" id="activityPanel"><h3>ACTIVITY</h3><div id="problems" aria-label="Current problems"></div><div id="feed"></div></div>
   </aside>
 </main>
 </div>
@@ -184,6 +193,7 @@ main{grid-template-columns:minmax(0,1fr) 310px}
 import { escapeHTML as esc, safeLink, appHealth, createLivePoller } from "./live-ui.mjs";
 import { blockedWorkers } from "./blocked-work.mjs";
 import { newestConversations, conversationLink, conversationModel } from "./conversations.mjs";
+import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, loungeSeatFor, assignLounge, isDownState } from "./office-features.mjs";
 import * as THREE from "three";
 import { DETAIL_PROPS, furnishInterior, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
 import { refineInterior, workstationTexture, styleHair, SecurityViews, smoothCharacterGeometry } from "./premium.js";
@@ -571,6 +581,7 @@ function screenAt(x, y, z, rotY, seat, hue = 215, w = 0.3, h = 0.2) {
 const SEATS = {};
 function seat(id, x, z, face, kind = "chair") { SEATS[id] = { x: x + 0.5, z: z + 0.5, face, cell: [x, z], kind }; }
 const FACE = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }; // which way a seated agent looks
+for (let i = 0; loungeSeatFor(i); i++) SEATS[`lounge${i}`] = loungeSeatFor(i); // where stopped services rest
 function deskSet(x, z, id, kind = "build") {
   // a workstation: desk on cell (x, z), the agent sits on the cell below, facing the desk (towards -z)
   const desk = { build: "Desk_04", bots: "Desk_01", lounge: "Desk_01" }[kind], screen = { build: "Computer_Monitor_Double_01", bots: "Computer_Setup_02", lounge: "Computer_Monitor_Curved_01" }[kind];
@@ -803,6 +814,7 @@ function sitDown(a, s) {
   play(a, restAnim(a));
 }
 function removeAgent(a) {
+  setAlarm(a, []);
   world.remove(a.group); a.el.remove();
   a.body.mixer.stopAllAction(); a.body.mixer.uncacheRoot(a.body.model); disposeHuman(a.body.model);
   a.ring.geometry.dispose(); a.ring.material.dispose();
@@ -1026,6 +1038,61 @@ function leave(a) { if (!a) return; setStatus(a, "idle", null); goTo(a, { x: OUT
 let shipsToday = 2;
 
 // =============================================================================================
+// Real-time sky (AUTO SKY): the same lights as Day/Night, following the clock
+// =============================================================================================
+let autoSky = !q.has("night") && (() => { try { return localStorage.getItem('pixel-office.autoSky') === 'true'; } catch { return false; } })();
+let skyTimer, manualNight = night;
+function applySky() {
+  const sky = computeSkyLighting(new Date()), lamp = sky.lampIntensity;
+  setNight(sky.isNight); // appearance, windows, glow and baked maps; the lights are then refined
+  sun.position.set(...sky.sunPos); sun.color.set(sky.sunColor); sun.intensity = sky.sunIntensity;
+  hemi.color.set(sky.hemiSky); hemi.groundColor.set(sky.hemiGround); hemi.intensity = sky.hemiIntensity;
+  scene.background = new THREE.Color(sky.skyBg); scene.fog = new THREE.Fog(sky.skyBg, 90, 180);
+  scene.environmentIntensity = 0.45 - 0.37 * lamp;
+  for (const l of roomLights) l.light.intensity = l.always ? l.base : l.base * lamp;
+  for (const light of bounceLights) light.intensity = HIGH ? 0.65 - 0.47 * lamp : 0;
+}
+function setAutoSky(on) {
+  autoSky = on; clearInterval(skyTimer);
+  document.getElementById("autoSky").setAttribute("aria-pressed", String(on));
+  if (on) { applySky(); skyTimer = setInterval(applySky, 60000); return; }
+  sun.position.set(W / 2 - 14, 30, -10); hemi.groundColor.set("#5b4636");
+  setNight(manualNight);
+}
+
+// =============================================================================================
+// Error alarms: a severity bar over the worker's desk, plus a beacon when major or worse
+// =============================================================================================
+function problemHTML(g) {
+  const t = SEVERITY_TOKENS[g.severity];
+  return `<div class="problem"><span class="sev" style="background:${t.color};color:${t.ink}">${g.severity.toUpperCase()}</span><span>${esc(g.message)}${g.count > 1 ? ` <b>×${g.count}</b>` : ""}</span></div>`;
+}
+function setAlarm(a, groups) {
+  a.errorGroups = groups;
+  const level = groups[0]?.severity || null;
+  if ((a.alarm?.level || null) === level) return;
+  if (a.alarm) { world.remove(a.alarm.group); a.alarm.group.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); a.alarm = null; }
+  if (!level) return;
+  const group = new THREE.Group(), color = SEVERITY_TOKENS[level].color;
+  const mesh = (geometry, c) => { const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true })); group.add(m); return m; };
+  mesh(new THREE.BoxGeometry(0.62, 0.06, 0.06), color);
+  let beacon = null;
+  if (level === "major" || level === "critical") {
+    beacon = mesh(new THREE.SphereGeometry(0.09, 16, 12), "#ff2020"); beacon.position.y = 0.2;
+    mesh(new THREE.TorusGeometry(0.12, 0.015, 8, 24), "#ffffff").position.y = 0.2; // readable without the pulse
+  }
+  world.add(group); a.alarm = { level, color, group, beacon };
+}
+function animateAlarm(a) {
+  const { group, beacon } = a.alarm, desk = SEATS[a.deskId || a.homeSeat || a.seatId];
+  if (desk) group.position.set(desk.x + Math.sin(FACE[desk.face]) * 0.85, 1.05, desk.z + Math.cos(FACE[desk.face]) * 0.85);
+  else group.position.copy(a.group.position).setY(1.55);
+  if (!beacon) return;
+  const pulse = reducedMotion ? 1 : (Math.sin(now * 5) + 1) / 2;
+  beacon.material.opacity = 0.45 + 0.55 * pulse; beacon.scale.setScalar(0.85 + 0.3 * pulse);
+}
+
+// =============================================================================================
 // UI
 // =============================================================================================
 let filter = "all", selected = null;
@@ -1064,6 +1131,7 @@ function renderInspector() {
   const a = selected, link = safeLink(a.link), [cx, cz] = cellOf(a), r = ROOMS.find((x) => x.id === zone[cz][cx]);
   el.innerHTML = `<h3>INSPECTOR · ${cam.follow === selected ? "FOLLOWING" : "SELECTED"}</h3><div class="who"><div class="av" style="background:${ORG[a.org]}22;border-color:${ORG[a.org]}"><img alt="${esc(a.name)} portrait" src="${portraitFor(a)}"></div><div><div class="n">${esc(a.name)}</div><div class="r">${esc(a.role)}</div><span class="tag" style="background:${ORG[a.org]}">${a.org.toUpperCase()}</span></div></div>
     <div class="kv"><span>Status</span><span>${esc(STATUS_TEXT[a.status] || a.status)}</span><span>Doing</span><span>${esc(a.doing || "Nothing right now")}</span><span>Where</span><span>${r ? r.name[0] + r.name.slice(1).toLowerCase() : "Hallway"}</span></div>
+    ${(a.errorGroups || []).map(problemHTML).join("")}
     ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">OPEN IN ${a.org === "LacedupBot" ? "LACEDUPBOT" : a.org === "HQ" ? "HQ" : "JARVIS"} ▸</a>` : ""}`;
 }
 setInterval(() => selected && renderInspector(), 1000);
@@ -1073,8 +1141,9 @@ document.querySelector(".aside-switch").addEventListener("click", e => {
   document.querySelector("aside").dataset.panel = button.dataset.panel;
   for (const other of document.querySelectorAll(".aside-switch button")) other.setAttribute("aria-pressed", String(other === button));
 });
-document.getElementById("night").onclick = () => { setNight(!night); try { localStorage.setItem('pixel-office.night', String(night)); } catch { /* session-only */ } };
-document.getElementById("quality").onclick = () => { HIGH = !HIGH; applyQuality(); };
+document.getElementById("autoSky").onclick = () => { setAutoSky(!autoSky); try { localStorage.setItem('pixel-office.autoSky', String(autoSky)); } catch { /* session-only */ } };
+document.getElementById("night").onclick = () => { const next = !night; if (autoSky) { setAutoSky(false); try { localStorage.setItem('pixel-office.autoSky', 'false'); } catch { /* session-only */ } } manualNight = next; setNight(next); try { localStorage.setItem('pixel-office.night', String(night)); } catch { /* session-only */ } };
+document.getElementById("quality").onclick = () => { HIGH = !HIGH; applyQuality(); if (autoSky) applySky(); };
 document.getElementById("fit").onclick = () => { select(null); overview(); };
 document.getElementById("desks").onclick = () => {
   select(null); cam.follow = null;
@@ -1169,6 +1238,89 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 });
 
 // =============================================================================================
+// Boss mode: walk the floor in third person (B), inspect the nearest desk (E)
+// =============================================================================================
+let boss = null;
+const bossButton = document.getElementById("boss"), bossPrompt = document.getElementById("bossPrompt");
+const BOSS_KEYS = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "left", arrowleft: "left", d: "right", arrowright: "right" };
+function enterBoss() {
+  if (boss || document.getElementById("loading")) return;
+  const body = makeBody("lead"), group = new THREE.Group(); group.add(body.model); world.add(group);
+  const [x, z] = [[16, 11], [15, 11], [16, 12], [16, 6]].find(([cx, cz]) => !blocked[cz][cx]) || [16, 6];
+  group.position.set(x + 0.5, 0, z + 0.5); group.rotation.y = Math.PI;
+  const el = document.createElement("div"); el.className = "lbl"; el.innerHTML = `<div class="name">You · Boss</div>`; labelsEl.appendChild(el);
+  const actor = { body, group, el }; play(actor, "idle", 0);
+  boss = { actor, keys: new Set(), near: null, saved: { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, follow: cam.follow, goal: cam.goal } };
+  moveKeys.clear(); cam.follow = null; cam.goal = null; controls.enabled = false;
+  camera.fov = 50; camera.updateProjectionMatrix();
+  bossButton.setAttribute("aria-pressed", "true");
+  renderer.domElement.focus({ preventScroll: true });
+  renderInspector();
+}
+function exitBoss() {
+  if (!boss) return;
+  const { actor, saved } = boss; boss = null;
+  world.remove(actor.group); actor.el.remove();
+  actor.body.mixer.stopAllAction(); actor.body.mixer.uncacheRoot(actor.body.model); disposeHuman(actor.body.model);
+  camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
+  cam.follow = agents.includes(saved.follow) ? saved.follow : null; cam.goal = saved.goal;
+  controls.enabled = true; controls.update();
+  bossPrompt.hidden = true; bossButton.setAttribute("aria-pressed", "false");
+  renderInspector();
+}
+function updateBoss(dt) {
+  const { actor, keys } = boss, p = actor.group.position;
+  const move = keys.has("up") - keys.has("down"), turn = keys.has("left") - keys.has("right");
+  actor.group.rotation.y += turn * dt * 2.6;
+  const fx = Math.sin(actor.group.rotation.y), fz = Math.cos(actor.group.rotation.y);
+  if (move) { const step = move * dt * (move > 0 ? 2.6 : 1.6), next = walkStep(p, fx * step, fz * step, canStep); p.x = next.x; p.z = next.z; }
+  play(actor, move ? "walk" : "idle"); if (!reducedMotion) actor.body.mixer.update(dt);
+  const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 6);
+  camera.position.lerp(v3.set(p.x - fx * 3.2, 3.1, p.z - fz * 3.2), k);
+  controls.target.lerp(v3.set(p.x + fx * 0.8, 0.85, p.z + fz * 0.8), k);
+  camera.lookAt(controls.target); camera.updateMatrixWorld();
+  const r = renderer.domElement.getBoundingClientRect(); v3.copy(p).setY(1.3).project(camera);
+  actor.el.style.transform = `translate(${((v3.x + 1) / 2) * r.width}px, ${((1 - v3.y) / 2) * r.height}px) translate(-50%,-100%)`;
+  // only desks in the same room, so E never reaches through a wall
+  const [cx, cz] = cellOf(actor);
+  const workers = agents.filter(a => a.group.position.x < W).map(a => ({ agent: a, desk: SEATS[a.deskId || a.homeSeat || a.seatId] || a.group.position }))
+    .filter(w => zone[Math.floor(w.desk.z)]?.[Math.floor(w.desk.x)] === zone[cz][cx]);
+  boss.near = nearestDeskWorker(p, workers)?.agent || null;
+  const prompt = boss.near ? `Press E to inspect ${boss.near.name}` : "";
+  if (bossPrompt.textContent !== prompt) bossPrompt.textContent = prompt;
+  bossPrompt.hidden = !prompt;
+}
+function inspectNearby() {
+  if (!boss?.near) return;
+  selected = boss.near;
+  document.querySelector('.aside-switch [data-panel="inspector"]').click();
+  renderInspector();
+}
+bossButton.onclick = () => (boss ? exitBoss() : enterBoss());
+bossPrompt.onclick = inspectNearby;
+// capture phase: while walking, these keys never reach the orbit camera's handlers
+addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  const key = e.key.toLowerCase();
+  if (key === "b") { e.preventDefault(); if (!e.repeat) bossButton.onclick(); return; }
+  if (!boss) return;
+  if (BOSS_KEYS[key]) boss.keys.add(BOSS_KEYS[key]);
+  else if (key === "escape") exitBoss();
+  else if (key === "e") inspectNearby();
+  else if (!["+", "=", "-", "_", "home"].includes(key)) return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+addEventListener("keyup", (e) => boss?.keys.delete(BOSS_KEYS[e.key.toLowerCase()]));
+addEventListener("blur", () => boss?.keys.clear());
+// On-screen arrows walk the Boss (phones have no keys); other camera buttons leave Boss mode first.
+document.getElementById("stage").addEventListener("click", (e) => {
+  const button = boss && e.target.closest("button"); if (!button) return;
+  const direction = button.dataset.pan;
+  if (direction) { e.stopPropagation(); boss.keys.add(direction); setTimeout(() => boss?.keys.delete(direction), 300); }
+  else if (["fit", "desks", "lounge", "zoomIn", "zoomOut", "rotate"].includes(button.id)) exitBoss();
+}, true);
+
+// =============================================================================================
 // Live: the office follows HQ's feed (/api/office): every 3 s, who should be here, where, doing what
 // =============================================================================================
 let DEMO = true;
@@ -1190,6 +1342,7 @@ function desired(feed) {
   const app = (id) => feed.apps.find((a) => a.id === id);
   const appLink = (id) => (hq ? `${hq}/#/app/${id}` : null);
   const put = (key, spec) => want.set(key, spec);
+  const problem = (key, kind, message, extra) => { const spec = want.get(key); if (spec) (spec.problems ||= []).push({ key, kind, message, ...extra }); };
   // the front desk and HQ's own helpers are always in
   put("jarvis", { name: "Jarvis", org: "Jarvis", role: "Your assistant · front desk", look: "jarvis", seat: "jarvis", status: feed.jarvis.reached ? "working" : "idle", doing: feed.jarvis.reached ? "Listening for you" : "Not answering right now", icon: "🧠", link: app("jarvis")?.url, permanent: true });
   put("ollama", { name: "Local model", org: "Jarvis", role: "Ollama on your GPU", look: "ollama", seat: "ollama", status: "idle", doing: null, icon: "🦙", permanent: true });
@@ -1210,6 +1363,7 @@ function desired(feed) {
     const st = { planning: "thinking", approval: "waiting", running: "working", merging: "thinking", reviewing: "thinking", ready: "done", failed: "error", cancelled: "idle" }[c.status] || "idle";
     const doing = { planning: `Splitting “${short(c.goal)}” into parts`, approval: `${c.members.length} parts ready: approve in HQ`, running: `Watching ${c.members.length} agents build`, merging: "Merging the parts", reviewing: "Reviewing the merged work", ready: "Ready to preview and ship", failed: "Stopped", cancelled: "Cancelled" }[c.status];
     put(`crew:${c.id}`, { name: "Crew lead", org: "HQ", role: `Claude Code · crew lead · ${c.appName}`, look: "lead", pool: WAR_SEATS, prefer: "war0", status: st, doing, icon: "📋", link: appLink(c.appId) });
+    if (c.status === "failed") problem(`crew:${c.id}`, "crew-failed", `${c.appName}: Crew stopped: ${c.goal}`);
     c.members.forEach((m) => m.taskId && partOf.set(m.taskId, { c, m, merging }));
     if (c.planTaskId) partOf.set(c.planTaskId, { c, lead: true });
     if (c.integrationTaskId) partOf.set(c.integrationTaskId, { c, lead: true });
@@ -1227,6 +1381,7 @@ function desired(feed) {
     } else {
       put(`task:${t.conversationId}`, { name: t.agentName || `Build · ${t.appName}`, org: "HQ", role: `${conversationModel(t.model)} · ${t.mode === "read-only" ? "read-only" : "edit"} task · ${t.appName}`, look: BUILD_LOOKS[n++ % BUILD_LOOKS.length], pool: t.status === "queued" ? null : t.mode === "read-only" ? READ_SEATS : BUILD_SEATS, seat: t.status === "queued" ? "counter" : undefined, status: st, doing: t.status === "queued" ? `Queued: ${t.title}` : t.status === "failed" ? `Failed: ${t.title}` : t.title, icon: t.mode === "read-only" ? "📚" : "⌨", link: conversationLink(hq, t.appId, t.conversationId) });
     }
+    if (t.status === "failed" && !crewInfo?.merging) problem(`task:${t.conversationId}`, "failed", `${t.appName}: Build failed: ${t.title}`);
   }
   // The same persisted blockers Jarvis/HQ display, including plans older than the recent feed.
   for (const blocked of blockedWorkers(feed.blockedWork, hq)) {
@@ -1235,33 +1390,50 @@ function desired(feed) {
       look: BUILD_LOOKS[n++ % BUILD_LOOKS.length], pool: READ_SEATS, icon: "📋" }),
       name: blocked.name || existing?.name || `Build · ${blocked.appName}`,
       status: blocked.status, doing: blocked.doing, link: blocked.link });
+    // replaces anything the task or crew above reported, so one failure is counted once
+    want.get(blocked.key).problems = [{ key: blocked.key, kind: blocked.status === "error" ? "failed" : "plan", message: `${blocked.appName}: ${blocked.doing}` }];
   }
   // Jarvis's AI agents in the lounge
   feed.jarvis.agents.forEach((a, i) => {
-    const st = a.ok === false ? "error" : a.waiting ? "waiting" : a.busy ? "working" : "idle";
+    const down = a.ok === false || isDownState(a.state ?? a.status);
+    const st = down ? "error" : a.waiting ? "waiting" : a.busy ? "working" : "idle";
     put(`agent:${a.id}`, { name: a.name, org: "Agents", role: "AI agent · via Jarvis", look: HUMAN_LOOK[a.id] || HUMAN_LOOK[a.name.toLowerCase().replace(/\s+/g, "")] || BUILD_LOOKS[i % BUILD_LOOKS.length], pool: PODS, prefer: PODS[i % PODS.length], seat: a.waiting ? "counter" : undefined, status: st, doing: a.waiting ? `Needs you: ${a.job?.pending || a.job?.text || "approve in Jarvis"}` : a.job?.text || (a.ok === false ? "Not healthy: see Jarvis" : null), icon: "👤", link: app("jarvis")?.url, permanent: true });
+    if (down) { want.get(`agent:${a.id}`).down = true; problem(`agent:${a.id}`, "outage", `${a.name}: Not healthy`); }
   });
   // LacedupBot's bots in their wing
   const lb = app("lacedbot") || app("lacedupbot");
   feed.jarvis.bots.forEach((b, i) => {
-    const st = b.state === "needs_you" ? "waiting" : b.state === "working" ? "working" : "idle";
+    const down = b.ok === false || isDownState(b.state);
+    const st = down ? "error" : b.state === "needs_you" ? "waiting" : b.state === "working" ? "working" : "idle";
     const look = /chief/i.test(b.name) ? "chief" : /scout/i.test(b.name) ? "scout" : BUILD_LOOKS[i % BUILD_LOOKS.length];
     put(`bot:${b.id}`, { name: b.name, org: "LacedupBot", role: b.about || "LacedupBot bot", look, pool: BOT_SEATS, prefer: BOT_SEATS[i % BOT_SEATS.length], status: st, doing: st === "waiting" ? "Needs you in LacedupBot" : st === "working" ? "Working on a task" : null, icon: "👤", link: lb?.url, permanent: true });
+    if (down) { want.get(`bot:${b.id}`).down = true; problem(`bot:${b.id}`, "outage", `${b.name}: ${b.state || "Not healthy"}`); }
   });
+  if (!feed.jarvis.reached) { want.get("jarvis").down = true; problem("jarvis", "outage", "Jarvis: Not answering"); }
+  // app outages are the health check's to report
+  const failedApps = feed.apps.filter((a) => a.status === "failed").length;
+  for (const a of feed.apps) {
+    if (a.status === "failed") problem("guard", "outage", `${a.name} is down`, { affected: failedApps });
+    else if (isDownState(a.status)) problem("guard", "stopped", `${a.name} is ${a.status}`);
+  }
+  for (const spec of want.values()) if (spec.down) spec.doing = `Resting until it recovers${spec.doing ? ` · ${spec.doing}` : ""}`;
   return want;
 }
 
 function liveApply(feed) {
   const want = desired(feed), first = LIVE.first;
+  LIVE.lounge = assignLounge([...want].filter(([, s]) => s.down).map(([key]) => key), LIVE.lounge);
   for (const [key, spec] of want) {
+    const spot = LIVE.lounge.has(key) ? `lounge${LIVE.lounge.get(key)}` : null;
     let a = LIVE.agents.get(key);
     if (a && !agents.includes(a)) { LIVE.agents.delete(key); a = null; }
     if (!a) {
       const home = spec.seat || (spec.pool ? (spec.prefer && !seatTaken(spec.prefer) ? spec.prefer : freeSeat(spec.pool)) : null);
       const arriving = !first && !spec.permanent;
-      a = makeAgent({ id: key, ...spec, seat: arriving ? undefined : home || undefined, at: arriving ? OUTSIDE : home ? undefined : spec.at || OUTSIDE });
-      a.homeSeat = spec.seat ? null : home; LIVE.agents.set(key, a);
-      if (arriving) { hireFx(a, key.startsWith("crew:") ? "CREW LEAD" : "NEW HIRE"); if (home) { a.wantSeat = home; goTo(a, home, (x) => { x.wantSeat = null; }); } log(spec.org, `<b>${esc(spec.name)}</b> came in: ${esc(short(spec.doing || spec.role, 60))}`); }
+      const start = spot || home; // a service that is already down starts on the sofa; its desk stays reserved
+      a = makeAgent({ id: key, ...spec, seat: arriving ? undefined : start || undefined, at: arriving ? OUTSIDE : start ? undefined : spec.at || OUTSIDE });
+      a.homeSeat = spec.seat ? null : home; a.deskId = home; a.down = !!spot; LIVE.agents.set(key, a);
+      if (arriving) { hireFx(a, key.startsWith("crew:") ? "CREW LEAD" : "NEW HIRE"); if (start) { a.wantSeat = start; goTo(a, start, (x) => { x.wantSeat = null; }); } log(spec.org, `<b>${esc(spec.name)}</b> came in: ${esc(short(spec.doing || spec.role, 60))}`); }
       continue;
     }
     // what changed
@@ -1277,7 +1449,9 @@ function liveApply(feed) {
     let target = spec.seat || null;
     if (!target && spec.pool) target = spec.pool.includes(a.homeSeat) && (!a.homeSeat || !seatTaken(a.homeSeat, a)) ? a.homeSeat : freeSeat(spec.pool, a);
     if (spec.seat === null && spec.at && !spec.pool) target = null;
-    if (target && target !== a.seatId && target !== a.wantSeat && a.mode !== "walk") {
+    a.deskId = spec.seat || a.homeSeat; a.down = !!spot;
+    if (spot) target = spot;
+    if (target &&target !== a.seatId && target !== a.wantSeat && a.mode !== "walk") {
       if (spec.pool && spec.pool.includes(target)) a.homeSeat = target;
       a.carry = !!spec.carryOnMove || !!spec.carry; a.wantSeat = target;
       goTo(a, target, (x) => { x.wantSeat = null; if (x.carry) { x.carry = false; sparkle(x.group.position, "#fbbf24", 16); } });
@@ -1302,6 +1476,9 @@ function liveApply(feed) {
   // the activity feed, newest at the top
   const fresh = feed.activity.filter((x) => !LIVE.seen.acts.has(x.id)).reverse();
   for (const x of fresh) { LIVE.seen.acts.add(x.id); log(x.type.startsWith("agent") ? "Agents" : "HQ", `${x.appName ? `<b>${esc(x.appName)}</b> · ` : ""}${esc(x.summary)}`, x.at); }
+  const problems = groupErrors([...want.values()].flatMap((s) => s.problems || []));
+  for (const a of agents) setAlarm(a, LIVE.agents.get(a.id) === a ? problems.filter((g) => g.keys.includes(a.id)) : []);
+  document.getElementById("problems").innerHTML = problems.map(problemHTML).join("");
   LIVE.first = false; refreshStats();
   if (selected) renderInspector();
 }
@@ -1337,10 +1514,10 @@ function setMode(text, color) { const m = document.getElementById("mode"); m.tex
 setInterval(() => {
   if (DEMO) return;
   if (reducedMotion) return;
-  const idle = agents.filter((a) => a.status === "idle" && a.mode === "sit" && a.homeSeat && !a.id.startsWith("task:"));
+  const idle = agents.filter((a) => a.status === "idle" && !a.down && a.mode === "sit" && a.homeSeat && !a.id.startsWith("task:"));
   const a = idle[Math.floor(Math.random() * idle.length)]; if (!a || seatTaken("coffee", a)) return;
   const home = a.homeSeat; a.wantSeat = "coffee";
-  goTo(a, "coffee", (x) => { x.wantSeat = null; say(x, "Coffee break", 3, "☕"); after(6, () => { if (x.status === "idle" && agents.includes(x)) { x.wantSeat = home; goTo(x, home, (y) => (y.wantSeat = null)); } }); });
+  goTo(a, "coffee", (x) => { x.wantSeat = null; say(x, "Coffee break", 3, "☕"); after(6, () => { if (x.status === "idle" && !x.down && agents.includes(x)) { x.wantSeat = home; goTo(x, home, (y) => (y.wantSeat = null)); } }); });
 }, 40000);
 
 // =============================================================================================
@@ -1504,11 +1681,13 @@ function animateScene(dt) {
     else if (k >= 5) { rocket.born = 0; rocket.group.position.y = 0.15; rocket.flame.visible = false; rocket.light.intensity = 0; }
   }
   for (const a of agents) {
-    const c = STATUS_COLOR[a.status]; a.ring.visible = !!c;
+    if (a.alarm) animateAlarm(a);
+    const c = a.alarm?.color || STATUS_COLOR[a.status]; a.ring.visible = !!c;
     if (c) { a.ring.material.color.set(c); a.ring.material.opacity = !reducedMotion && a.status === "waiting" ? 0.45 + 0.45 * Math.sin(now * 7) : 0.85; a.ring.scale.setScalar(!reducedMotion && a.status === "waiting" ? 1 + 0.12 * Math.sin(now * 7) : 1); }
   }
 }
 function updateCamera(dt) {
+  if (boss) { updateBoss(dt); return; }
   if (moveKeys.size) {
     let x = 0, y = 0;
     for (const key of moveKeys) { const dir = directions[keyDirections[key]]; x += dir[0]; y += dir[1]; }
@@ -1571,6 +1750,7 @@ function frame() {
   await useBaked().catch((e) => console.warn("baked lighting not used:", e));
   for (const [x, z] of DOORS) blocked[z][x] = false;
   setNight(night); applyQuality(); addEventListener("resize", resize);
+  if (autoSky) setAutoSky(true);
   renderInspector();
   // live when HQ answers (the page is on the tailnet beside it), the sample day otherwise
   LIVE.hq = cfg.hqUrl || (location.protocol === "https:" ? `https://${location.hostname}` : null);
