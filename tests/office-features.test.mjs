@@ -57,7 +57,7 @@ test('lounge seats never overlap and stay put while resting', () => {
   for (let i = 0; loungeSeatFor(i); i++) seats.push(loungeSeatFor(i));
   assert.ok(seats.length >= 3);
   for (const [i, a] of seats.entries()) for (const b of seats.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 0.6);
-  assert.ok(seats.slice(0, 3).every(s => s.kind === 'sofa' && s.x >= 11.4 && s.x <= 12.8));
+  assert.ok(seats.slice(0, 3).every(s => s.kind === 'sofa' && s.x >= 13.8 && s.x <= 15.2));
   assert.equal(loungeSeatFor(-1), null);
   const first = assignLounge(['a', 'b']);
   assert.deepEqual([...assignLounge(['c', 'b'], first)], [['b', 1], ['c', 0]]);

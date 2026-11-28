@@ -309,7 +309,7 @@ def bake_props(props, when):
 def main():
     office, props = load()
     cycles()
-    meta = {"version": time.strftime("%Y%m%d%H%M%S"), "size": SIZE, "samples": SAMPLES}
+    meta = {"version": time.strftime("%Y%m%d%H%M%S"), "size": SIZE, "samples": SAMPLES, "layout": LIGHTS.get("layout")}
     for when in ("day", "night"):
         lights(when)
         meta[when] = bake_arch(office, when)

@@ -18,7 +18,7 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
     await page.goto(`${base}/?demo=1&night=0`);
     await page.waitForFunction(() => window.__office, { timeout: 120000 });
     assert.deepEqual(errors, []);
-    assert.equal(await page.evaluate(() => __office.ROOMS.length), 12);
+    assert.equal(await page.evaluate(() => __office.ROOMS.length), 8);
     assert(await page.evaluate(() => __office.agents.every(a => !a.body.robot && a.body.character && Object.keys(a.body.actions).length >= 8)));
     await page.evaluate(() => __office.select(__office.CAST.hermes));
     await page.locator('.av img').waitFor();
@@ -154,6 +154,6 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
     await page.waitForFunction(() => !__office.reducedMotion);
     assert.equal(await page.evaluate(() => __office.controls.enableDamping),true);
     assert.deepEqual(errors, []);
-    console.log('PASS: 12 rooms, human animation rigs and portraits, filtering, camera controls, mobile layout, and live unknown-agent/bot routing.');
+    console.log('PASS: 8 rooms, human animation rigs and portraits, filtering, camera controls, mobile layout, and live unknown-agent/bot routing.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
