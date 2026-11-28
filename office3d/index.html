@@ -195,7 +195,7 @@ import { blockedWorkers } from "./blocked-work.mjs";
 import { newestConversations, conversationLink, conversationModel } from "./conversations.mjs";
 import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, loungeSeatFor, assignLounge, isDownState } from "./office-features.mjs";
 import * as THREE from "three";
-import { DETAIL_PROPS, furnishInterior, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
+import { DETAIL_PROPS, furnishInterior, buildCampus, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
 import { refineInterior, workstationTexture, styleHair, SecurityViews, smoothCharacterGeometry } from "./premium.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
@@ -227,36 +227,48 @@ const pick = (l) => l[Math.floor(Math.random() * l.length)];
 // =============================================================================================
 // The floor plan: cells of 1 unit. Walls sit on the edges between different zones.
 // =============================================================================================
-const W = 32, D = 19;
+// A front-to-back spine hallway (x 10..11) with four rooms on each side; the front is high z.
+const W = 26, D = 24;
+const LAYOUT = "campus-8"; // baked lighting made for another floorplan is ignored
+const HALL = { x: 10, w: 2 };
 const ROOMS = [
-  { id: "server", name: "SERVER ROOM", x: 0, z: 0, w: 6, d: 6, floor: "server", wall: "#c8c4b8" },
-  { id: "library", name: "LIBRARY", x: 6, z: 0, w: 6, d: 6, floor: "library", wall: "#e8dcc6" },
-  { id: "war", name: "WAR ROOM", x: 12, z: 0, w: 9, d: 6, floor: "carpet", wall: "#e2d6be" },
-  { id: "proof", name: "PROOF STUDIO", x: 21, z: 0, w: 5, d: 6, floor: "studio", wall: "#f3e8ef" },
-  { id: "ship", name: "SHIP DOCK", x: 26, z: 0, w: 6, d: 6, floor: "dock", wall: "#6b7280" },
-  { id: "build", name: "BUILD FLOOR", x: 0, z: 7, w: 13, d: 6, floor: "office", wall: "#e0d2ba" },
-  { id: "lobby", name: "LOBBY", x: 13, z: 7, w: 6, d: 6, floor: "marble", wall: "#f5efe4" },
-  { id: "break", name: "BREAK ROOM", x: 19, z: 7, w: 13, d: 6, floor: "checker", wall: "#f2e6cf" },
-  { id: "bots", name: "LACEDUPBOT", x: 0, z: 14, w: 9, d: 5, floor: "tech", wall: "#c9b9a2" },
-  { id: "lounge", name: "AGENT LOUNGE", x: 9, z: 14, w: 10, d: 5, floor: "purple", wall: "#d9c8b4" },
-  { id: "vault", name: "VAULT", x: 19, z: 14, w: 6, d: 5, floor: "metal", wall: "#6b7280" },
-  { id: "security", name: "SECURITY", x: 25, z: 14, w: 7, d: 5, floor: "sec", wall: "#c7c6bd" },
+  { id: "war", name: "BOARDROOM", x: 0, z: 18, w: 10, d: 6, floor: "herring", wall: "#e2d6be" },
+  { id: "exec", name: "EXECUTIVE", x: 0, z: 12, w: 10, d: 6, floor: "library", wall: "#7a5238" },
+  { id: "studio", name: "STUDIO", x: 0, z: 6, w: 10, d: 6, floor: "studio", wall: "#f3e8ef" },
+  { id: "server", name: "SERVER & ARCADE", x: 0, z: 0, w: 10, d: 6, floor: "server", wall: "#4a3a66" },
+  { id: "break", name: "KITCHEN", x: 12, z: 18, w: 6, d: 6, floor: "tile", wall: "#f2e6cf" },
+  { id: "lobby", name: "RECEPTION", x: 18, z: 18, w: 8, d: 6, floor: "herring", wall: "#f5efe4" },
+  { id: "lounge", name: "GAME LOUNGE", x: 12, z: 10, w: 14, d: 8, floor: "wood", wall: "#d9c8b4" },
+  { id: "bullpen", name: "WORKFLOOR", x: 12, z: 0, w: 14, d: 10, floor: "office", wall: "#e0d2ba" },
 ];
 const zone = Array.from({ length: D }, () => Array(W).fill("hall"));
 for (const r of ROOMS) for (let z = r.z; z < r.z + r.d; z++) for (let x = r.x; x < r.x + r.w; x++) zone[z][x] = r.id;
-// doors: [x, z] of a room cell whose edge to the hall (above or below) is open
-const DOORS = [[2, 5], [9, 5], [16, 5], [17, 5], [23, 5], [28, 5], [3, 7], [9, 7], [15, 7], [16, 7], [24, 7],
-  [6, 12], [15, 12], [16, 12], [26, 12], [4, 14], [13, 14], [14, 14], [21, 14], [28, 14]];
-const doorSet = new Set(DOORS.map(([x, z]) => `${x},${z}`));
-const ENTRANCE = { x: 31, z: 13 }, OUTSIDE = { x: 33, z: 13 };
+// doors: [x, z, nx, nz], the open edge between two neighbouring cells
+const DOORS = [
+  [9, 3, 10, 3], [9, 8, 10, 8], [9, 15, 10, 15], [9, 20, 10, 20], // left wing to the hall
+  [11, 4, 12, 4], [11, 13, 12, 13], [11, 14, 12, 14], [11, 20, 12, 20], // right wing to the hall
+  [18, 9, 18, 10], // workfloor to lounge
+  [19, 17, 19, 18], [20, 17, 20, 18], [17, 20, 18, 20], // reception to lounge and kitchen
+  [20, 13, 21, 13], [20, 14, 21, 14], // security & ops nook
+];
+const edgeKey = (x, z, nx, nz) => (x < nx || z < nz ? `${x},${z},${nx},${nz}` : `${nx},${nz},${x},${z}`);
+const doorSet = new Set(DOORS.map((d) => edgeKey(...d)));
+// the glass wall inside the lounge that closes off the security & ops nook
+const NOOK = { x: 21, z: 10, d: 8 };
+const partitions = new Set(Array.from({ length: NOOK.d }, (_, i) => edgeKey(NOOK.x - 1, NOOK.z + i, NOOK.x, NOOK.z + i)));
+const ENTRANCE = { x: 25, z: 20 }, OUTSIDE = { x: 28, z: 20 };
 const blocked = Array.from({ length: D }, () => Array(W).fill(false));
 // a wall between (x,z) and its neighbour?
 function wallBetween(x, z, nx, nz) {
   if (nx < 0 || nz < 0 || nx >= W || nz >= D) return !(x === ENTRANCE.x && z === ENTRANCE.z && nx === W);
-  const a = zone[z][x], b = zone[nz][nx];
-  if (a === b) return false;
-  if (a === "hall" || b === "hall") { const r = a === "hall" ? [nx, nz] : [x, z]; return !doorSet.has(`${r[0]},${r[1]}`); }
-  return true;
+  const key = edgeKey(x, z, nx, nz);
+  if (doorSet.has(key)) return false;
+  return partitions.has(key) || zone[z][x] !== zone[nz][nx];
+}
+// edges drawn as glass: between the right-wing rooms, the nook, and reception's front and east sides
+function glassEdge(a, b, key) {
+  const pair = [a, b].sort((m, n) => String(m).localeCompare(String(n))).join("|");
+  return partitions.has(key) || ["bullpen|lounge", "lobby|lounge", "break|lounge", "lobby|null"].includes(pair);
 }
 
 // =============================================================================================
@@ -292,7 +304,8 @@ controls.screenSpacePanning = false;
 const HOME = { target: new THREE.Vector3(W / 2, .25, D / 2), pos: new THREE.Vector3(W / 2, 30, D / 2 + 23) };
 function fitOffice() {
   const aspect = Math.max(.35, view.clientWidth / Math.max(1, view.clientHeight));
-  const distance = Math.max((W + 3) / aspect, D * .82 + 5) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) + 5;
+  // frame the building and most of its grounds
+  const distance = Math.max((W + 6) / aspect, D * .82 + 7) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) + 5;
   HOME.pos.copy(HOME.target).add(new THREE.Vector3(0, .8, .6).multiplyScalar(distance));
 }
 function overview() { fitOffice(); cam.follow = null; cam.goal = { target: HOME.target.clone(), pos: HOME.pos.clone() }; }
@@ -341,12 +354,12 @@ const hemi = new THREE.HemisphereLight("#dbeafe", "#5b4636", 1.2); scene.add(hem
 const sun = new THREE.DirectionalLight("#fff4e0", 2.4);
 sun.position.set(W / 2 - 14, 30, -10); sun.target.position.set(W / 2, 0, D / 2); scene.add(sun.target);
 sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
-Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 22, bottom: -22, near: 1, far: 90 });
+Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 100 });
 scene.add(sun);
 const roomLights = [];
 RectAreaLightUniformsLib.init();
 const bounceLights = [];
-for (const [x,z,width] of [[10,16.5,5],[14,10,3],[15,2,5]]) {
+for (const [x,z,width] of [[15.5,12.5,5],[20.5,19.5,3],[4,20.5,5]]) { // lounge, reception, boardroom
   const light = new THREE.RectAreaLight('#ffe0b4',.8,width,2.5);
   light.position.set(x-1.5,3,z-2); light.lookAt(x+.5,.25,z+.5); scene.add(light); bounceLights.push(light);
 }
@@ -393,23 +406,53 @@ const FLOORTEX = {
 // =============================================================================================
 // Building: floors, walls (cutaway: back walls tall with windows, the rest low), doors
 // =============================================================================================
+Object.assign(FLOORTEX, {
+  // herringbone: staggered planks in a stair pattern, which tiles on a 4 × 4 plank grid
+  herring: canvasTex(256, (g, s) => {
+    const u = s / 8;
+    for (let y = -4; y < 12; y++) for (let x = -4; x < 12; x++) {
+      const k = (((x - y) % 4) + 4) % 4;
+      if (k !== 0 && k !== 3) continue;
+      g.fillStyle = ["#b98250", "#c8915c", "#ad7746", "#c28a55"][((x & 7) + (y & 7) * 3) % 4];
+      const w = k === 0 ? u * 2 : u, h = k === 0 ? u : u * 2;
+      g.fillRect(x * u, y * u, w, h); g.strokeStyle = "#7d5230"; g.lineWidth = 1.5; g.strokeRect(x * u, y * u, w, h);
+    }
+  }),
+  tile: canvasTex(128, (g, s) => { g.fillStyle = "#e9e7e0"; g.fillRect(0, 0, s, s); g.fillStyle = "#bdbbb2"; for (const p of [0, 64]) { g.fillRect(p, 0, 2, s); g.fillRect(0, p, s, 2); } }),
+  // the spine's planks run front to back
+  spine: canvasTex(256, (g, s) => { for (let i = 0; i < 8; i++) { g.fillStyle = ["#a8734a", "#9d6a42", "#b07b50", "#a26f47"][i % 4]; g.fillRect(i * 32, 0, 32, s); g.fillStyle = "#7c5030"; g.fillRect(i * 32 + 30, 0, 2, s); g.fillRect(i * 32, (i * 97) % 240, 30, 2); } }),
+});
 const world = new THREE.Group(); scene.add(world);
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0.02, ...o });
 function buildShell() {
   // ground outside
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), std("#85715b", { roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), std("#3f5a37", { roughness: 1 })); // lawn
   ground.rotation.x = -Math.PI / 2; ground.position.set(W / 2, -0.06, D / 2); ground.receiveShadow = true; ground.userData.outside = true; world.add(ground);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.3, D + 0.6), std("#685442"));
   slab.position.set(W / 2, -0.2, D / 2); slab.receiveShadow = true; slab.userData.outside = true; world.add(slab);
   // floors: one plane per zone rectangle so textures line up
-  const rects = [...ROOMS.map((r) => ({ ...r })), { floor: "hall", x: 0, z: 6, w: W, d: 1 }, { floor: "hall", x: 0, z: 13, w: W, d: 1 }];
+  const rects = [...ROOMS, { floor: "spine", x: HALL.x, z: 0, w: HALL.w, d: D }, { floor: "sec", x: NOOK.x, z: NOOK.z, w: W - NOOK.x, d: NOOK.d, y: 0.004 }];
   for (const r of rects) {
-    const t = FLOORTEX[r.floor].clone(); t.needsUpdate = true; t.repeat.set(r.floor === "hall" ? r.w : r.w / (r.floor === "wood" || r.floor === "library" ? 2 : 1), r.floor === "hall" ? 1 : r.d / (r.floor === "wood" || r.floor === "library" ? 2 : 1));
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), std("#ffffff", { map: t, roughness: r.floor === "marble" || r.floor === "studio" ? 0.35 : 0.85 }));
-    m.rotation.x = -Math.PI / 2; m.position.set(r.x + r.w / 2, 0, r.z + r.d / 2); m.receiveShadow = true; world.add(m);
+    const scale = ["wood", "library", "herring", "spine"].includes(r.floor) ? 2 : 1;
+    const t = FLOORTEX[r.floor].clone(); t.needsUpdate = true; t.repeat.set(r.w / scale, r.d / scale);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), std("#ffffff", { map: t, roughness: r.floor === "tile" || r.floor === "studio" ? 0.35 : 0.85 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(r.x + r.w / 2, r.y || 0, r.z + r.d / 2); m.receiveShadow = true; world.add(m);
+  }
+  // red carpet runners down the spine, with brass edges
+  for (const [z, d] of [[0.4, 11.2], [12.4, 11.2]]) {
+    detailBox(1.02, 0.008, d, "#c79a4e", HALL.x + 1, 0.006, z + d / 2);
+    detailBox(0.9, 0.008, d - 0.12, "#98303a", HALL.x + 1, 0.01, z + d / 2);
   }
   // door thresholds
-  for (const [x, z] of DOORS) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.2), std("#8f7d66")); m.position.set(x + 0.5, 0.01, z < 6 ? 6 : z === 7 ? 7 : z === 12 ? 13 : 14); m.receiveShadow = true; world.add(m); }
+  for (const [x, z, nx, nz] of DOORS) { const side = x !== nx; const m = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.2 : 0.9, 0.02, side ? 0.9 : 0.2), std("#8f7d66")); m.position.set((x + nx) / 2 + 0.5, 0.012, (z + nz) / 2 + 0.5); m.receiveShadow = true; world.add(m); }
+  // glass partitions: a see-through pane between dark mullions, one cell edge at a time
+  const pane = std("#bfe3ee", { transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0.1, depthWrite: false });
+  function glassWall(x1, z1, x2, z2, h) {
+    const side = x1 === x2, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(side ? 0.04 : 0.96, h - 0.12, side ? 0.96 : 0.04), pane); m.position.set(cx, h / 2, cz); world.add(m);
+    detailBox(0.07, h, 0.07, "#2f363d", x1, h / 2, z1); detailBox(0.07, h, 0.07, "#2f363d", x2, h / 2, z2);
+    for (const y of [0.05, h - 0.025]) detailBox(side ? 0.055 : 1, y < 0.1 ? 0.1 : 0.05, side ? 1 : 0.055, "#2f363d", cx, y, cz);
+  }
   // walls on cell edges
   const wallMat = new Map();
   const matFor = (c) => { if (!wallMat.has(c)) wallMat.set(c, std(c, { roughness: 0.9 })); return wallMat.get(c); };
@@ -441,21 +484,25 @@ function buildShell() {
   // horizontal edges (between z-1 and z), vertical edges (between x-1 and x)
   for (let z = 0; z <= D; z++) for (let x = 0; x < W; x++) {
     const a = z > 0 ? zone[z - 1][x] : null, b = z < D ? zone[z][x] : null;
+    const key = edgeKey(x, z - 1, x, z);
     if (a === b) continue;
     if (a && b && !wallBetween(x, z - 1, x, z)) continue;
     const back = z === 0, front = z === D;
     const r = roomOf(x, b ? z : z - 1) || roomOf(x, z - 1);
     const h = back ? 1.9 : front ? 0.45 : 1.05;
-    wall(x, z, x + 1, z, h, back ? (r ? r.wall : "#e9dcc5") : r ? r.wall : "#d9c8ad");
-    // Three deliberate exterior windows; service rooms and display walls stay solid.
-    if (back && [14, 19, 30].includes(x)) windowAt(x + 0.5, z);
+    if (!back && glassEdge(a, b, key)) { glassWall(x, z, x + 1, z, 1.05); continue; }
+    wall(x, z, x + 1, z, h, r ? r.wall : back ? "#e9dcc5" : "#d9c8ad");
+    // Three deliberate exterior windows over the workfloor; display walls stay solid.
+    if (back && [14, 17, 20].includes(x)) windowAt(x + 0.5, z);
   }
   for (let x = 0; x <= W; x++) for (let z = 0; z < D; z++) {
     const a = x > 0 ? zone[z][x - 1] : null, b = x < W ? zone[z][x] : null;
-    if (a === b) continue;
+    const key = edgeKey(x - 1, z, x, z);
+    if (a === b && !partitions.has(key)) continue;
     if (x === W && z === ENTRANCE.z) continue; // the front door
     if (a && b && !wallBetween(x - 1, z, x, z)) continue;
     const r = roomOf(b ? x : x - 1, z) || roomOf(x - 1, z);
+    if (glassEdge(a, b, key)) { glassWall(x, z, x, z + 1, 1.05); continue; }
     wall(x, z, x, z + 1, x === 0 || x === W ? 1.1 : 1.05, r ? r.wall : "#d9c8ad");
   }
   for (const r of runs) buildWall(r);
@@ -512,7 +559,9 @@ const PROPS = [...new Set(DETAIL_PROPS.concat(("Server_Cabinet_01_Full Server_Ca
   "GreenScreen_01 Light_03 Camera_Tripod_02 Pallet_01 CardboardBox_Stack_01 CardboardBox_01 Container_01 Desk_04 Computer_Monitor_Double_01 Computer_Keyboard_01 " +
   "Plant_01 Photocopier_01 WaterCooler_01 Bin_01 Desk_06 Sign_Receptionist_01 Fishtank_01 Shelf_06 TV_Wall_01 Couch_01 CoffeeTable_02 Kitchen_Counter_01 " +
   "CoffeeMachine_Small_01 Fridge_01 VendingMachine_01 ArcadeMachine_01 Jukebox_01 PoolTable_01 Table_Round_02 Chair_09 Couch_03 Desk_01 Computer_Setup_02 Chair_06 " +
-  "Neon_Cactus_01 Chair_BeanBag_02 Chair_BeanBag_01 Computer_Monitor_Curved_01 Chair_03 Security_Camera_01 Sign_Exit_01 Plant_05 Clock_01 Poster_01 Trophy_01").split(" ")))];
+  "Neon_Cactus_01 Chair_BeanBag_02 Chair_BeanBag_01 Computer_Monitor_Curved_01 Chair_03 Security_Camera_01 Sign_Exit_01 Plant_05 Clock_01 Poster_01 Trophy_01 " +
+  "Chair_BeanBag_03 Chair_BeanBag_04 Table_Drafting_01 Table_Conference_01 Table_Round_01 Minigolf_Green_01 Minigolf_Flag_01 Minigolf_Club_01 Sculpture_01 Sculpture_Base_01 " +
+  "LampPost_01 Tree_Round_01 Small_Hedge_01 Benchseat_01 Aircon_01").split(" ")))];
 const CHARS = { jarvis: "SK_Chr_Business_Male_01", build: "SK_Chr_Developer_Male_01", lead: "SK_Chr_Boss_Female_01", part1: "SK_Chr_Developer_Female_01", part2: "SK_Chr_Developer_Male_02", part3: "SK_Chr_Developer_Female_02",
   guard: "SK_Chr_Security_Male_01", photo: "SK_Chr_Business_Female_03", shipper: "SK_Chr_Business_Male_02", courier: "SK_Chr_Business_Male_04", janitor: "SK_Chr_Cleaner_Female_01",
   hermes: "SK_Chr_Developer_Male_01", openclaw: "SK_Chr_Developer_Male_02",
@@ -582,7 +631,12 @@ const SEATS = {};
 function seat(id, x, z, face, kind = "chair") { SEATS[id] = { x: x + 0.5, z: z + 0.5, face, cell: [x, z], kind }; }
 const FACE = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }; // which way a seated agent looks
 for (let i = 0; loungeSeatFor(i); i++) SEATS[`lounge${i}`] = loungeSeatFor(i); // where stopped services rest
+const DESKS = []; // [x, z, desk model] of every workstation, for the detail passes
+// the largest scale (at most 1) at which a prop's footprint fits within `size` cells
+function fit(name, size) { const s = new THREE.Box3().setFromObject(MODELS[name].scene).getSize(new THREE.Vector3()); return Math.min(1, size / Math.max(s.x, s.z, .001)); }
+const blockRect = (x1, z1, x2, z2) => { for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) blocked[z][x] = true; };
 function deskSet(x, z, id, kind = "build") {
+  DESKS.push([x, z, kind === "build" ? "Desk_04" : "Desk_01"]);
   // a workstation: desk on cell (x, z), the agent sits on the cell below, facing the desk (towards -z)
   const desk = { build: "Desk_04", bots: "Desk_01", lounge: "Desk_01" }[kind], screen = { build: "Computer_Monitor_Double_01", bots: "Computer_Setup_02", lounge: "Computer_Monitor_Curved_01" }[kind];
   const chair = { build: "Chair_05", bots: "Chair_06", lounge: "Chair_03" }[kind];
@@ -592,7 +646,7 @@ function deskSet(x, z, id, kind = "build") {
   place(chair, x + 0.5, z + 1.29, 2, { block: false });
   seat(id, x, z + 1, "up");
   SEATS[id].z -= .16;
-  if (kind === "build") cubicleAt(x, z, id);
+  cubicleAt(x, z, id);
   deskDetails(x, z, topOf(desk), id);
 }
 // Small, static details are procedural: the licensed pack remains private on the host.
@@ -660,7 +714,7 @@ function deskDetails(x, z, y, id) {
   place("Plant_01", x - 0.05, z + 0.3, 0, { block: false, y, scale: 0.22 });
 }
 function furnish() {
-  // --- server room: cabinets with blinking lights, the GPU cabinet, Ollama's console
+  // --- server & arcade: cabinets with blinking lights, the GPU cabinet, Ollama's console
   for (const [i, [x, n]] of [[0.55, "Server_Cabinet_01_Full"], [1.35, "Server_Cabinet_02_Full"], [3.65, "Server_Cabinet_01_Full"], [4.5, "Server_Cabinet_02_Full"]].entries()) {
     place(n, x, 0.55, 0, { cells: [[Math.floor(x), 0]] });
     for (let k = 0; k < 6; k++) { const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.01), glow(k % 3 === 0 ? "#4ade80" : "#38bdf8", 1.4)); led.position.set(x - 0.2 + (k % 2) * 0.08, 0.3 + k * 0.17, 0.88); world.add(led); racks.push({ led, k, i }); }
@@ -669,71 +723,82 @@ function furnish() {
   place("Server_Node_01", 5.4, 0.4, 0, { y: 0 });
   place("Desk_Standing_01", 2.5, 3.4, 0, { cells: [[2, 3]] }); place("Computer_Monitor_Triple_01", 2.5, 3.3, 0, { block: false, y: topOf("Desk_Standing_01") - 0.01, screenSeat: "ollama" });
   seat("ollama", 2, 4, "up"); place("Chair_05", 2.5, 4.45, 2, { block: false });
-  place("Plant_02", 5.4, 5.4, 0);
-  // --- library
-  for (const x of [6.5, 7.4, 8.3]) place("Shelf_05", x, 0.35, 0, { cells: [[Math.floor(x), 0]] });
-  place("Table_01", 9, 3.5, 0, { cells: [[8, 3], [9, 3]] });
-  for (const [id, x, z, f] of [["lib1", 8, 4, "up"], ["lib2", 9, 4, "up"], ["lib3", 8, 2, "down"]]) { seat(id, x, z, f); place("Chair_02", x + 0.5, z + 0.5, f === "up" ? 2 : 0, { block: false }); }
-  place("Couch_05", 6.6, 5.3, 1); place("Plant_04", 11.4, 5.4, 0);
-  // --- war room
-  place("Table_Conference_02", 16.5, 3.0, 0, { cells: [[15, 2], [16, 2], [17, 2], [15, 3], [16, 3], [17, 3]] });
-  for (const [id, x, z, f] of [["war0", 14, 2, "right"], ["war1", 18, 3, "left"], ["war2", 15, 1, "down"], ["war3", 17, 1, "down"], ["war4", 15, 4, "up"], ["war5", 17, 4, "up"]]) { seat(id, x, z, f); place("Chair_04", x + 0.5, z + 0.5, { up: 2, down: 0, left: 3, right: 1 }[f], { block: false }); }
-  place("Whiteboard_02", 13.0, 0.7, 0, { cells: [[12, 0], [13, 0]] }); place("ProjectorScreen_01", 16.5, 0.15, 0, { block: false, y: 0.35, screenSeat: 'briefing' }); place("Presentation_Chart_01", 19.6, 0.7, 0, { cells: [[19, 0]] });
-  place("Plant_06", 20.4, 5.3, 0);
-  // --- proof studio
-  place("GreenScreen_01", 23.5, 0.9, 0, { cells: [[22, 0], [23, 0], [24, 0], [22, 1], [23, 1], [24, 1]] });
-  place("Light_03", 21.5, 2.4, 1, { cells: [[21, 2]] }); place("Light_03", 25.5, 2.4, 3, { cells: [[25, 2]] });
-  for (const x of [21.6, 25.4]) { const sb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), glow("#ffffff", 0.9)); sb.position.set(x, 0.85, 2.4); world.add(sb); softboxes.push(sb.material); }
-  place("Camera_Tripod_02", 23.5, 3.4, 2, { cells: [[23, 3]] });
-  seat("photo", 23, 4, "up", "stand");
-  // --- ship dock: launch pad and rocket, the big red button, freight
-  const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.15, 40), std("#5c6070", { metalness: 0.5, roughness: 0.4 })); pad.position.set(29, 0.08, 2.3); pad.receiveShadow = true; world.add(pad);
-  for (let i = 0; i < 12; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.02, 0.08), glow("#fbbf24", 1.2)); const a = (i / 12) * Math.PI * 2; st.position.set(29 + Math.cos(a) * 1.2, 0.17, 2.3 + Math.sin(a) * 1.2); st.rotation.y = -a; world.add(st); }
-  for (let x = 28; x <= 30; x++) for (let z = 1; z <= 3; z++) blocked[z][x] = true;
-  rocket.group = buildRocket(); rocket.group.position.set(29, 0.15, 2.3); world.add(rocket.group);
-  box(0.5, 0.8, 0.4, "#2b2f3a", 27.5, 0.4, 4.4); const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 20), glow("#ef4444", 1.5)); btn.position.set(27.5, 0.84, 4.4); world.add(btn); blocked[4][27] = true;
-  seat("ship", 27, 5, "up");
-  place("Pallet_01", 31.2, 5.2, 0, { cells: [[31, 5]] }); place("CardboardBox_Stack_01", 31.2, 5.2, 0, { block: false, y: 0.15 }); place("CardboardBox_01", 30.4, 5.4, 1);
-  // --- build floor: eight workstations
-  for (const z of [8, 11]) for (const x of [1, 4, 7, 10]) deskSet(x, z, `b${x}_${z}`, "build");
-  place("Plant_01", 0.45, 7.45, 0); place("Plant_06", 12.5, 12.45, 0); place("Photocopier_01", 12.45, 7.5, 3); place("WaterCooler_01", 12.55, 10, 3); place("Bin_01", 3.4, 7.3, 0);
-  // --- lobby: Jarvis's reception desk, fish tank, TV, armchairs
-  place("Desk_06", 16, 9.4, 0, { cells: [[15, 9], [16, 9], [17, 9]] }); place("Sign_Receptionist_01", 16, 9.75, 0, { block: false, y: topOf("Desk_06") - 0.02 });
-  const strip = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.03, 0.03), glow("#38e1ff", 2)); strip.userData.receptionAccent=true; strip.position.set(16, topOf("Desk_06") + 0.01, 9.95); world.add(strip);
-  seat("jarvis", 16, 8, "down", "stand"); seat("counter", 16, 10, "up", "stand");
-  place("Fishtank_01", 13.7, 7.45, 0); place("Shelf_06", 18.1, 7.4, 0); place("TV_Wall_01", 18.1, 7.4, 0, { block: false, y: topOf("Shelf_06") });
-  place("Couch_01", 13.6, 10.6, 1); place("Couch_01", 13.6, 11.8, 1); place("CoffeeTable_02", 14.6, 11.2, 1); place("Plant_06", 18.5, 12.45, 0);
-  // --- break room
-  place("Kitchen_Counter_01", 19.4, 7.4, 0); place("CoffeeMachine_Small_01", 19.4, 7.4, 0, { block: false, y: topOf("Kitchen_Counter_01") }); place("Kitchen_Counter_01", 20.05, 7.4, 0);
-  place("Fridge_01", 20.9, 7.5, 0); place("VendingMachine_01", 21.8, 7.5, 0); place("WaterCooler_01", 22.6, 7.4, 0);
-  place("Jukebox_01", 30.3, 7.5, 0); place("ArcadeMachine_01", 31.35, 7.45, 0);
-  seat("coffee", 19, 8, "up", "stand"); seat("arcade", 31, 8, "up", "stand");
-  place("PoolTable_01", 27.4, 11.2, 0, { cells: [[26, 10], [27, 10], [28, 10], [26, 11], [27, 11], [28, 11]] });
-  for (const [tx, tz] of [[23.5, 9.5], [23.5, 11.6]]) place("Table_Round_02", tx, tz, 0);
-  for (const [id, x, z, f] of [["brk1", 22, 9, "right"], ["brk2", 24, 9, "left"], ["brk3", 22, 11, "right"], ["brk4", 24, 11, "left"]]) { seat(id, x, z, f); place("Chair_09", x + 0.5, z + 0.5, { left: 3, right: 1 }[f], { block: false }); }
-  place("Couch_03", 30.6, 12.45, 2, { cells: [[30, 12], [31, 12]] }); place("Plant_05", 25.5, 12.45, 0);
-  // --- LacedupBot wing
-  for (const x of [1, 4, 7]) deskSet(x, 15, `bot${x}`, "bots");
-  neonSign("LACEDUPBOT", 4.5, 14.15, "#ff6fb1");
-  place("Neon_Cactus_01", 8.45, 14.5, 0); place("Chair_BeanBag_02", 0.6, 18.3, 0); place("Plant_01", 8.45, 18.45, 0);
-  // --- agent lounge
-  for (const x of [10, 12, 14, 16]) deskSet(x, 15, `pod${x}`, "lounge");
-  neonSign("AGENT LOUNGE", 14, 14.15, "#c4b5fd");
-  place("Chair_BeanBag_01", 18.3, 18.3, 0); place("Trophy_01", 9.5, 18.5, 0);
-  // --- vault
-  const vd = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.25, 48), std("#9aa3b5", { metalness: 0.85, roughness: 0.3 })); vd.rotation.x = Math.PI / 2; vd.position.set(22, 1.15, 14.25); world.add(vd);
-  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 12, 32), std("#d4af37", { metalness: 1, roughness: 0.25 })); wheel.position.set(22, 1.15, 14.4); world.add(wheel); vault.wheel = wheel;
-  for (let x = 21; x <= 22; x++) blocked[14][x] = true;
-  place("Pallet_01", 19.7, 18.2, 0); place("CardboardBox_Stack_01", 19.7, 18.2, 0, { block: false, y: 0.15 }); place("CardboardBox_01", 24.4, 18.4, 0);
-  seat("vault", 22, 16, "up", "stand");
-  // --- security: CCTV wall, desk, cameras
-  box(4.2, 1.3, 0.12, "#0b0f14", 28.5, 1.05, 14.12, { roughness: 0.4 });
-  for (let i = 0; i < 6; i++) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshStandardMaterial({ color: "#000", emissive: "#22c55e", emissiveIntensity: 0.6, emissiveMap: codeTexture(130) })); sc.position.set(27.2 + (i % 3) * 1.3, 0.78 + Math.floor(i / 3) * 0.58, 14.19); world.add(sc); cctv.push(sc.material); }
-  place("Desk_04", 28.5, 15.5, 0, { cells: [[27, 15], [28, 15], [29, 15]] }); place("Computer_Monitor_Triple_01", 28.5, 15.4, 0, { block: false, y: topOf("Desk_04") - 0.01, screenSeat: "guard" });
-  seat("guard", 28, 16, "up"); place("Chair_05", 28.5, 16.45, 2, { block: false });
-  place("Security_Camera_01", 31.7, 18.6, 3, { block: false, y: 0.55 }); place("Plant_02", 31.5, 18.45, 0);
-  // --- touches: exit sign by the front door, a clock and a poster in the halls
-  place("Sign_Exit_01", 31.85, 13.5, 3, { block: false, y: 0.9 });
+  // arcade corner and the compact ship dispatch pad
+  place("ArcadeMachine_01", 6.5, 0.45, 0, { cells: [[6, 0]] }); place("Jukebox_01", 7.8, 0.5, 0, { cells: [[7, 0]] }); place("VendingMachine_01", 9.2, 0.5, 0, { cells: [[9, 0]] });
+  seat("arcade", 6, 1, "up", "stand");
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.92, 0.15, 36), std("#5c6070", { metalness: 0.5, roughness: 0.4 })); pad.position.set(7.8, 0.08, 4.8); pad.receiveShadow = true; world.add(pad);
+  for (let i = 0; i < 10; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.02, 0.07), glow("#fbbf24", 1.2)); const a = (i / 10) * Math.PI * 2; st.position.set(7.8 + Math.cos(a) * 0.76, 0.17, 4.8 + Math.sin(a) * 0.76); st.rotation.y = -a; world.add(st); }
+  blockRect(7, 4, 8, 5);
+  rocket.group = buildRocket(); rocket.group.scale.setScalar(0.7); rocket.group.position.set(7.8, 0.15, 4.8); world.add(rocket.group);
+  box(0.5, 0.8, 0.4, "#2b2f3a", 5.5, 0.4, 4.4); const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.08, 20), glow("#ef4444", 1.5)); btn.position.set(5.5, 0.84, 4.4); world.add(btn); blocked[4][5] = true;
+  seat("ship", 5, 5, "up");
+  // --- executive: desk, chairs, sofa, putting green, bookshelves
+  for (const x of [0.65, 1.6, 7.4, 8.35]) place("Shelf_05", x, 12.35, 0, { cells: [[Math.floor(x), 12]] });
+  place("Table_01", 3, 14.5, 0, { cells: [[2, 14], [3, 14]] });
+  for (const [id, x, z, f] of [["lib1", 2, 15, "up"], ["lib2", 3, 15, "up"], ["lib3", 2, 13, "down"]]) { seat(id, x, z, f); place("Chair_02", x + 0.5, z + 0.5, f === "up" ? 2 : 0, { block: false }); }
+  place("Couch_05", 0.6, 15.4, 1, { cells: [[0, 15], [0, 16]] });
+  place("Minigolf_Green_01", 6.8, 15.9, 0, { block: false, scale: fit("Minigolf_Green_01", 2.8) }); blockRect(6, 15, 7, 16);
+  place("Minigolf_Flag_01", 7.5, 15.9, 0, { block: false, y: 0.06, scale: fit("Minigolf_Flag_01", 0.4) });
+  place("Minigolf_Club_01", 5.7, 16.5, 0, { block: false, scale: fit("Minigolf_Club_01", 0.6) });
+  // --- boardroom: conference table, briefing screen, boards
+  place("Table_Conference_02", 4.5, 21, 0, { cells: [[3, 20], [4, 20], [5, 20], [3, 21], [4, 21], [5, 21]] });
+  for (const [id, x, z, f] of [["war0", 2, 20, "right"], ["war1", 6, 21, "left"], ["war2", 3, 19, "down"], ["war3", 5, 19, "down"], ["war4", 3, 22, "up"], ["war5", 5, 22, "up"]]) { seat(id, x, z, f); place("Chair_04", x + 0.5, z + 0.5, { up: 2, down: 0, left: 3, right: 1 }[f], { block: false }); }
+  box(2.3, 0.9, 0.08, "#15181d", 4.5, 0.82, 18.13);
+  const briefing = new THREE.Mesh(new THREE.PlaneGeometry(2.18, 0.8), new THREE.MeshStandardMaterial({ color: "#000", emissive: "#ffffff", emissiveMap: workstationTexture("briefing"), emissiveIntensity: 0.55 })); briefing.position.set(4.5, 0.82, 18.18); world.add(briefing);
+  place("Whiteboard_02", 1.3, 18.5, 0, { cells: [[0, 18], [1, 18]] }); place("Presentation_Chart_01", 7.6, 18.6, 0, { cells: [[7, 18]] });
+  place("CorkBoard_01", 0.14, 21, 1, { block: false, y: 0.35 }); place("Plant_06", 9.45, 23.4, 0, { cells: [[9, 23]] }); place("Plant_02", 9.4, 18.5, 0, { cells: [[9, 18]] });
+  // --- studio: backdrop, lights, camera, drafting table, art boards
+  place("GreenScreen_01", 3.5, 6.9, 0, { cells: [[2, 6], [3, 6], [4, 6], [2, 7], [3, 7], [4, 7]] });
+  place("Light_03", 1.5, 8.4, 1, { cells: [[1, 8]] }); place("Light_03", 5.5, 8.4, 3, { cells: [[5, 8]] });
+  for (const x of [1.6, 5.4]) { const sb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), glow("#ffffff", 0.9)); sb.position.set(x, 0.85, 8.4); world.add(sb); softboxes.push(sb.material); }
+  place("Camera_Tripod_02", 3.5, 9.4, 2, { cells: [[3, 9]] });
+  seat("photo", 3, 10, "up", "stand");
+  place("Table_Drafting_01", 7.5, 9.5, 0, { cells: [[7, 9]], scale: fit("Table_Drafting_01", 1.6) });
+  place("Whiteboard_02", 7.5, 6.5, 0, { cells: [[6, 6], [7, 6], [8, 6]] });
+  place("Shelf_05", 0.35, 10, 1, { cells: [[0, 9], [0, 10]] });
+  // --- workfloor: fifteen workstations in three rows of cubicles
+  for (const [z, ids] of [[1, ["b1_8", "b4_8", "b7_8", "b10_8", "bot1"]], [4, ["b1_11", "b4_11", "b7_11", "b10_11", "bot4"]], [7, ["pod10", "pod12", "pod14", "pod16", "bot7"]]]) {
+    ids.forEach((id, i) => deskSet(14 + i * 2, z, id, id.startsWith("bot") ? "bots" : id.startsWith("pod") ? "lounge" : "build"));
+  }
+  place("Photocopier_01", 25.45, 5.5, 3, { cells: [[25, 5]] }); place("WaterCooler_01", 25.55, 3, 3, { cells: [[25, 3]] }); place("Bin_01", 12.35, 6.4, 0, { block: false });
+  place("Neon_Cactus_01", 25.45, 8.5, 0, { cells: [[25, 8]] });
+  neonSign("LACEDUPBOT", 23.7, 0.2, "#ff6fb1");
+  // --- reception: Jarvis's curved desk, sculpture, waiting chairs, fish tank
+  place("Desk_06", 21, 20.4, 0, { cells: [[20, 20], [21, 20], [22, 20]] }); place("Sign_Receptionist_01", 21, 20.75, 0, { block: false, y: topOf("Desk_06") - 0.02 });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.03, 0.03), glow("#38e1ff", 2)); strip.userData.receptionAccent=true; strip.position.set(21, topOf("Desk_06") + 0.01, 20.95); world.add(strip);
+  seat("jarvis", 21, 19, "down", "stand"); seat("counter", 21, 21, "up", "stand");
+  box(0.8, 0.35, 0.8, "#e8e2d6", 23.8, 0.175, 22.4); blocked[22][23] = true;
+  const base = topOf("Sculpture_Base_01") * fit("Sculpture_Base_01", 0.6);
+  place("Sculpture_Base_01", 23.8, 22.4, 0, { block: false, y: 0.35, scale: fit("Sculpture_Base_01", 0.6) });
+  const art = place("Sculpture_01", 23.8, 22.4, 0, { block: false, y: 0.35 + base, scale: fit("Sculpture_01", 0.7) });
+  const red = std("#c8302c", { roughness: 0.35 }); art.traverse((o) => { if (o.isMesh) o.material = red; });
+  place("Chair_02", 19.5, 22.6, 2, { cells: [[19, 22]] }); place("Chair_02", 20.6, 22.6, 2, { cells: [[20, 22]] }); place("CoffeeTable_02", 20, 23.4, 0, { cells: [[19, 23], [20, 23]] });
+  place("Fishtank_01", 24.4, 18.45, 0, { cells: [[24, 18]] });
+  // --- kitchen: counters on the back wall, an island with stools, a wall TV
+  place("Kitchen_Counter_01", 12.5, 18.4, 0, { cells: [[12, 18]] }); place("CoffeeMachine_Small_01", 12.5, 18.4, 0, { block: false, y: topOf("Kitchen_Counter_01") }); place("Kitchen_Counter_01", 13.2, 18.4, 0, { cells: [[13, 18]] });
+  place("Fridge_01", 15.6, 18.5, 0, { cells: [[15, 18]] }); place("WaterCooler_01", 16.5, 18.4, 0, { cells: [[16, 18]] });
+  seat("coffee", 12, 19, "up", "stand");
+  box(1.9, 0.62, 0.8, "#d8d4ca", 15, 0.31, 21.5); box(2.05, 0.06, 0.95, "#a8794f", 15, 0.65, 21.5); blockRect(14, 21, 15, 21);
+  for (const [id, x, z, f] of [["brk1", 13, 21, "right"], ["brk2", 16, 21, "left"], ["brk3", 14, 22, "up"], ["brk4", 15, 22, "up"]]) { seat(id, x, z, f); place("Chair_09", x + 0.5, z + 0.5, { up: 2, left: 3, right: 1 }[f], { block: false }); }
+  place("TV_Wall_01", 12.16, 22.2, 1, { block: false, y: 0.4, scale: fit("TV_Wall_01", 1.3) });
+  // --- game lounge
+  place("PoolTable_01", 15.5, 15, 0, { cells: [[14, 14], [15, 14], [16, 14], [14, 15], [15, 15], [16, 15]] });
+  for (const [n, x, z] of [["01", 18.5, 14.6], ["02", 19.5, 15.7], ["03", 18.4, 16.4], ["04", 12.8, 16.4]]) place(`Chair_BeanBag_${n}`, x, z, 0, { scale: fit(`Chair_BeanBag_${n}`, 0.9) });
+  place("CorkBoard_01", 12.14, 16, 1, { block: false, y: 0.35 }); place("Trophy_01", 12.35, 12.4, 0);
+  neonSign("GAME LOUNGE", 14.5, 10.16, "#c4b5fd");
+  // --- security nook: CCTV wall, guard desk
+  box(4.2, 1.3, 0.12, "#0b0f14", 23.5, 1.05, 10.12, { roughness: 0.4 });
+  for (let i = 0; i < 6; i++) { const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.5), new THREE.MeshStandardMaterial({ color: "#000", emissive: "#22c55e", emissiveIntensity: 0.6, emissiveMap: codeTexture(130) })); sc.position.set(22.2 + (i % 3) * 1.3, 0.78 + Math.floor(i / 3) * 0.58, 10.19); world.add(sc); cctv.push(sc.material); }
+  place("Desk_04", 23.5, 11.5, 0, { cells: [[22, 11], [23, 11], [24, 11]] }); place("Computer_Monitor_Triple_01", 23.5, 11.4, 0, { block: false, y: topOf("Desk_04") - 0.01, screenSeat: "guard" });
+  seat("guard", 23, 12, "up"); place("Chair_05", 23.5, 12.45, 2, { block: false });
+  place("Security_Camera_01", 25.7, 17.6, 3, { block: false, y: 0.55 }); place("Plant_02", 25.45, 17.45, 0, { cells: [[25, 17]] });
+  // --- vault archive: a free-standing safe door in the nook's front half
+  box(2.1, 1.35, 0.45, "#4b5262", 23.5, 0.675, 14.8, { metalness: 0.6, roughness: 0.45 }); blockRect(22, 14, 24, 14);
+  const vd = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 40), std("#9aa3b5", { metalness: 0.85, roughness: 0.3 })); vd.rotation.x = Math.PI / 2; vd.position.set(23.5, 0.7, 15.08); world.add(vd);
+  const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.045, 12, 32), std("#d4af37", { metalness: 1, roughness: 0.25 })); wheel.position.set(23.5, 0.7, 15.19); world.add(wheel); vault.wheel = wheel;
+  seat("vault", 23, 16, "up", "stand");
+  // --- touches: exit sign by the front door
+  place("Sign_Exit_01", 25.85, 20.5, 3, { block: false, y: 0.9 });
 }
 const racks = [], softboxes = [], cctv = [], gpuGlow = {}, tvScreen = {}, arcade = {}, vault = {}, rocket = {};
 function neonSign(text, x, z, color) {
@@ -935,7 +1000,7 @@ function updateBursts(dt) {
     b.mesh.instanceMatrix.needsUpdate = true; b.mat.opacity = Math.min(1, (b.life - age) * 2);
   }
 }
-const flashLight = new THREE.PointLight("#ffffff", 0, 7, 2); flashLight.position.set(23.5, 1.4, 2.6); scene.add(flashLight);
+const flashLight = new THREE.PointLight("#ffffff", 0, 7, 2); flashLight.position.set(3.5, 1.4, 8.6); scene.add(flashLight);
 let flashAt = -9;
 
 // =============================================================================================
@@ -963,7 +1028,8 @@ function setNight(v) {
 function addRoomLights() {
   for (const r of ROOMS) {
     const l = new THREE.PointLight("#ffd29a", 0, Math.max(r.w, r.d) * 1.2, 1.6);
-    l.position.set(r.x + r.w / 2, 2.2, r.z + r.d / 2); world.add(l); roomLights.push({ light: l, base: r.id === "server" || r.id === "security" ? 1.6 : 3.2 });
+    l.position.set(r.x + r.w / 2, 2.2, r.z + r.d / 2); world.add(l); roomLights.push({ light: l, base: r.id === "server" ? 1.6 : 3.2 });
+    l.color.set({ server: "#a070ff", exec: "#ffb872", war: "#ffcb8c", break: "#ffedd0", studio: "#fff0f4", bullpen: "#ffe2b8" }[r.id] || "#ffd29a");
     // a ceiling lamp you can see
   }
 }
@@ -989,8 +1055,8 @@ function resetCast() {
   makeAgent({ id: "guard", name: "Health check", org: "HQ", role: "Sample app status", look: "guard", seat: "guard", status: "working", doing: "Sample day · 3 of 3 apps running", icon: "🛡" });
   makeAgent({ id: "photo", name: "Live proof", org: "HQ", role: "Screenshots each change", look: "photo", seat: "photo", icon: "📸" });
   makeAgent({ id: "shipper", name: "Ship", org: "HQ", role: "Ships to Live, rolls back on trouble", look: "shipper", seat: "ship", icon: "🚀" });
-  makeAgent({ id: "courier", name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 25, z: 13 }, icon: "✉" });
-  makeAgent({ id: "janitor", name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", at: { x: 20, z: 17 }, icon: "🔒" });
+  makeAgent({ id: "courier", name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 11, z: 22 }, icon: "✉" });
+  makeAgent({ id: "janitor", name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", at: { x: 10, z: 12 }, icon: "🔒" });
   refreshStats();
 }
 const SCRIPT = [
@@ -1020,7 +1086,7 @@ const SCRIPT = [
   [56, () => { setStatus(CAST.photo, "idle", null); setStatus(CAST.shipper, "working", "Shipping Recipe Box"); say(CAST.shipper, "Shipping!", 3, "🚀"); rocket.born = now; log("HQ", "Shipping <b>Recipe Box</b> to Live"); }],
   [60, () => { confetti(); for (const a of agents) if (Math.random() < 0.6) { say(a, "🎉", 2.5); if (a.mode !== "walk") play(a, "happy"); } setStatus(CAST.shipper, "idle", null); shipsToday++; log("HQ", "<b>Shipped</b> Recipe Box · main@a1b2c3d · healthy"); }],
   [64, () => { for (const p of [...crew, CAST.lead]) leave(p); log("HQ", "The crew finished and <b>left the office</b>"); }],
-  [65, () => { goTo(CAST.courier, { x: 28, z: 17 }, (a) => { say(a, "GitHub: up to date", 3, "✉"); beam(a, CAST.guard, ORG.HQ, 1.6); after(3, () => goTo(a, { x: 25, z: 13 })); }); log("HQ", "GitHub sync: <b>up to date</b>"); }],
+  [65, () => { goTo(CAST.courier, { x: 21, z: 13 }, (a) => { say(a, "GitHub: up to date", 3, "✉"); beam(a, CAST.guard, ORG.HQ, 1.6); after(3, () => goTo(a, { x: 11, z: 22 })); }); log("HQ", "GitHub sync: <b>up to date</b>"); }],
   [69, () => { setStatus(CAST.scout, "done", "Found 3 deals"); say(CAST.scout, "Found 3 deals!", 3, "✅"); beam(CAST.scout, CAST.jarvis, ORG.LacedupBot, 2.5); goTo(CAST.scout, "bot4"); log("LacedupBot", "Scout finished: <b>3 deals</b> → Jarvis's inbox"); }],
   [71, () => { const j = CAST.janitor; j.carry = true; setStatus(j, "working", "Encrypting tonight's backup"); goTo(j, "vault", (a) => { a.carry = false; play(a, "yes"); say(a, "Backed up · encrypted", 3, "🔒"); sparkle(a.group.position, "#d4af37"); vault.spin = now; setStatus(a, "idle", null); after(2.5, () => goTo(a, { x: 20, z: 17 })); }); log("HQ", "Backup <b>encrypted</b> and pushed to GitHub"); }],
   [75, () => { setStatus(CAST.chief, "waiting", "Waiting: send the newsletter?"); say(CAST.chief, "Send the newsletter?", 5, "❗"); toast("🔔 Chief asks: send the newsletter?"); log("LacedupBot", "Chief <b>needs you</b>: send the newsletter?"); }],
@@ -1147,7 +1213,7 @@ document.getElementById("quality").onclick = () => { HIGH = !HIGH; applyQuality(
 document.getElementById("fit").onclick = () => { select(null); overview(); };
 document.getElementById("desks").onclick = () => {
   select(null); cam.follow = null;
-  cam.goal = { target: new THREE.Vector3(6.5, 0.45, 10), pos: new THREE.Vector3(-1, 9, 21) };
+  cam.goal = { target: new THREE.Vector3(18.5, 0.45, 4), pos: new THREE.Vector3(14, 11, 16) };
 };
 const loungeTool = document.createElement('button');
 loungeTool.id = 'lounge'; loungeTool.className = 'tool'; loungeTool.textContent = 'LOUNGE';
@@ -1155,7 +1221,7 @@ loungeTool.title = 'See the human agents and their workstations';
 document.getElementById('desks').after(loungeTool);
 loungeTool.onclick = () => {
   select(null); cam.follow = null;
-  cam.goal = { target: new THREE.Vector3(14,.5,16.2), pos: new THREE.Vector3(13.6,7.9,26.8) };
+  cam.goal = { target: new THREE.Vector3(17.5,.5,8.2), pos: new THREE.Vector3(17.1,7.9,18.8) };
 };
 // Manual navigation releases following and any preset camera animation.
 function manualNavigation() {
@@ -1246,7 +1312,7 @@ const BOSS_KEYS = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "le
 function enterBoss() {
   if (boss || document.getElementById("loading")) return;
   const body = makeBody("lead"), group = new THREE.Group(); group.add(body.model); world.add(group);
-  const [x, z] = [[16, 11], [15, 11], [16, 12], [16, 6]].find(([cx, cz]) => !blocked[cz][cx]) || [16, 6];
+  const [x, z] = [[17, 9], [17, 6], [15, 9], [11, 18]].find(([cx, cz]) => !blocked[cz][cx]) || [11, 18]; // the workfloor aisle
   group.position.set(x + 0.5, 0, z + 0.5); group.rotation.y = Math.PI;
   const el = document.createElement("div"); el.className = "lbl"; el.innerHTML = `<div class="name">You · Boss</div>`; labelsEl.appendChild(el);
   const actor = { body, group, el }; play(actor, "idle", 0);
@@ -1284,7 +1350,7 @@ function updateBoss(dt) {
   // only desks in the same room, so E never reaches through a wall
   const [cx, cz] = cellOf(actor);
   const workers = agents.filter(a => a.group.position.x < W).map(a => ({ agent: a, desk: SEATS[a.deskId || a.homeSeat || a.seatId] || a.group.position }))
-    .filter(w => zone[Math.floor(w.desk.z)]?.[Math.floor(w.desk.x)] === zone[cz][cx]);
+    .filter(w => zone[Math.floor(w.desk.z)]?.[Math.floor(w.desk.x)] === zone[cz][cx] && (zone[cz][cx] !== "lounge" || (w.desk.x >= NOOK.x) === (cx >= NOOK.x)));
   boss.near = nearestDeskWorker(p, workers)?.agent || null;
   const prompt = boss.near ? `Press E to inspect ${boss.near.name}` : "";
   if (bossPrompt.textContent !== prompt) bossPrompt.textContent = prompt;
@@ -1353,8 +1419,8 @@ function desired(feed) {
   const ship = feed.ships.find((s) => s.status === "running");
   put("shipper", { name: "Ship", org: "HQ", role: "Ships to Live, rolls back on trouble", look: "shipper", seat: "ship", status: ship ? "working" : "idle", doing: ship ? `${ship.kind === "undo" ? "Undoing a ship of" : ship.kind === "update" ? "Updating" : "Shipping"} ${ship.appName}` : null, icon: "🚀", link: ship ? appLink(ship.appId) : hq, permanent: true });
   const backing = feed.backup?.running;
-  put("janitor", { name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", seat: backing ? "vault" : null, at: { x: 20, z: 17 }, status: backing ? "working" : "idle", doing: backing ? "Encrypting a backup" : feed.backup?.lastAt ? `Last backup ${new Date(feed.backup.lastAt).toLocaleString([], { hour: "numeric", minute: "2-digit", weekday: "short" })}` : null, carry: !!backing, icon: "🔒", permanent: true });
-  put("courier", { name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 25, z: 13 }, status: "idle", doing: null, icon: "✉", permanent: true });
+  put("janitor", { name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", seat: backing ? "vault" : null, at: { x: 10, z: 12 }, status: backing ? "working" : "idle", doing: backing ? "Encrypting a backup" : feed.backup?.lastAt ? `Last backup ${new Date(feed.backup.lastAt).toLocaleString([], { hour: "numeric", minute: "2-digit", weekday: "short" })}` : null, carry: !!backing, icon: "🔒", permanent: true });
+  put("courier", { name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 11, z: 22 }, status: "idle", doing: null, icon: "✉", permanent: true });
 
   // crews: the lead in the war room, the parts at the desks, carrying their work back when merged
   const partOf = new Map();
@@ -1569,7 +1635,7 @@ async function bakeExport() {
   const day = time(false), nightly = time(true);
   HIGH = HIGHwas; setNight(was);
   const lights = {
-    W, D, rooms: ROOMS.map((r) => ({ id: r.id, x: r.x, z: r.z, w: r.w, d: r.d })),
+    layout: LAYOUT, W, D, rooms: ROOMS.map((r) => ({ id: r.id, x: r.x, z: r.z, w: r.w, d: r.d })),
     sun: { from: sun.position.toArray(), to: sun.target.position.toArray(), day: day.sun, night: nightly.sun },
     sky: { day: day.sky, night: nightly.sky },
     points: roomLights.map(({ light, base, always }) => ({ at: light.getWorldPosition(new THREE.Vector3()).toArray(), color: "#" + light.color.getHexString(), intensity: base, distance: light.distance, decay: light.decay, always: !!always })),
@@ -1582,7 +1648,7 @@ async function bakeExport() {
 async function useBaked() {
   if (q.get("baked") === "0") return;
   const meta = await fetch("/synty/baked/office.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  if (!meta) return;
+  if (!meta || meta.layout !== LAYOUT) return; // re-run office3d/bake/ after a floorplan change
   const v = `?v=${meta.version}`;
   const [gltf, day] = await Promise.all([loader.loadAsync(`/synty/baked/office.glb${v}`), lightmap("day", meta)]);
   BAKED.meta = meta;
@@ -1745,10 +1811,10 @@ function frame() {
     return;
   }
   try { await loadAll(); } catch (e) { document.getElementById("loading").textContent = "COULDN'T LOAD THE MODELS: " + e.message; return; }
-  buildShell(); furnish(); furnishInterior({ THREE, world, place, topOf, detailBox, std, ROOMS }); refineInterior({ world, topOf, blocked, place, ROOMS }); batchDetails(); addRoomLights();
+  buildShell(); furnish(); furnishInterior({ THREE, world, place, topOf, detailBox, std, ROOMS, DESKS }); refineInterior({ world, topOf, blocked, place, ROOMS, DESKS }); buildCampus({ THREE, world, place, fit, mergeGeometries, std, W, D, entrance: ENTRANCE }); batchDetails(); addRoomLights();
   if (q.get("bake") === "export") { window.__bake = await bakeExport(); document.getElementById("loading").textContent = "EXPORTED FOR BLENDER: " + JSON.stringify(window.__bake); return; }
   await useBaked().catch((e) => console.warn("baked lighting not used:", e));
-  for (const [x, z] of DOORS) blocked[z][x] = false;
+  for (const [x, z, nx, nz] of DOORS) blocked[z][x] = blocked[nz][nx] = false;
   setNight(night); applyQuality(); addEventListener("resize", resize);
   if (autoSky) setAutoSky(true);
   renderInspector();

@@ -2,13 +2,13 @@
 
 ## Detailed 3D office
 
-The main office keeps the twelve existing rooms and live HQ/Jarvis/LacedupBot feed. Workers are animated POLYGON human characters, including new agents and bots. Hermes wears blue, OpenClaw orange, Cortex purple, and Agent Zero charcoal; Jarvis is a human receptionist. The Inspector renders a portrait from the selected worker's model.
+The main office is an eight-room campus (a spine hallway between two four-room wings, with outdoor grounds) driven by the live HQ/Jarvis/LacedupBot feed. Workers are animated POLYGON human characters, including new agents and bots. Hermes wears blue, OpenClaw orange, Cortex purple, and Agent Zero charcoal; Jarvis is a human receptionist. The Inspector renders a portrait from the selected worker's model.
 
 The detailed interior adds workstation lamps and stationery, library books, lounge seating, reception accessories, a kitchenette, archive shelves and a cart. Room signs follow the 3D camera. Use **Overview** for the complete floor, **Desks** for the build workstations, or **Lounge** for the four agent desks. Selection follows and zooms in on a worker. Daylight is the default; the existing Night and quality controls remain available.
 
 The lounge includes custom rounded leather seating, textile cushions, wood-grain desks, wall shelves, a notes board and floor lamps. Reception has a curved wood counter. Workstation screens show original editor graphics, and the security monitors render views of the actual office. High quality adds softened shadows, ambient occlusion, anti-aliasing and warm area lighting; low quality disables the extra camera renders and lighting for mobile performance. Open `/?demo=1&night=0&view=lounge` for the local lounge review with sample workers.
 
-Every room has a tailored detail pass: server cable trays and ventilation, a library reading rug and lamp, conference folders and agenda art, studio acoustic panels and equipment storage, dispatch safety markings, build-floor shelving and drawers, lobby waiting-area finishes, break-room leather seating and coffee service, bot-wing shelving and a meeting table, vault lockboxes, and a finished security workstation. The exterior has three deliberately placed windows instead of a repeated window every two cells. Doors, existing agent seats and corridor routes are retained; added floor furniture is registered with pathfinding.
+The left wing holds the Boardroom, Executive office, Studio, and Server & Arcade room; the right wing holds the Kitchen, Reception, Game Lounge (with a glass Security & Ops nook) and Workfloor. All agent seat IDs are unchanged. Floor furniture is registered with pathfinding. Baked lighting made for an earlier floorplan is ignored until `office3d/bake/` is run again.
 
 Synty assets stay in the ignored `private-assets/synty/{fbx,characters,textures}` directories, or the directory configured with `SYNTY_DIR`. They are licensed to the owner and must not be committed. The classic 2D office and its layout editor remain accessible at `/classic/`.
 

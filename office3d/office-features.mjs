@@ -39,17 +39,17 @@ export function groupErrors(items) {
 }
 
 // Local-time keyframes; everything between two of them is interpolated.
-// sunPos is in office floor coordinates (the floor is 32 × 19).
-const NIGHT = { sunPos: [2, 30, -10], sunColor: '#a4b5d5', sunIntensity: 0.35, hemiSky: '#8792b7', hemiGround: '#4a3d38', hemiIntensity: 0.3, lampIntensity: 1, skyBg: '#05060f' };
+// sunPos is in office floor coordinates (the floor is 26 × 24).
+const NIGHT = { sunPos: [-1, 30, -10], sunColor: '#a4b5d5', sunIntensity: 0.35, hemiSky: '#8792b7', hemiGround: '#4a3d38', hemiIntensity: 0.3, lampIntensity: 1, skyBg: '#05060f' };
 const DAY = { sunColor: '#fff0d3', sunIntensity: 2.65, hemiSky: '#f4e6d6', hemiGround: '#5b4636', hemiIntensity: 0.9, lampIntensity: 0, skyBg: '#887661' };
 const KEYS = [
   [0, NIGHT],
   [5, NIGHT],
-  [6.5, { sunPos: [-4, 10, -10], sunColor: '#ffb98a', sunIntensity: 1.4, hemiSky: '#e8c3c0', hemiGround: '#55423c', hemiIntensity: 0.6, lampIntensity: 0.5, skyBg: '#6d5660' }],
-  [8.5, { ...DAY, sunPos: [2, 24, -10] }],
-  [12.5, { ...DAY, sunPos: [14, 32, -10], sunColor: '#fff6e6', sunIntensity: 2.8 }],
-  [16.5, { ...DAY, sunPos: [28, 22, -10] }],
-  [18.5, { sunPos: [36, 10, -10], sunColor: '#ff9a4d', sunIntensity: 1.8, hemiSky: '#f2c09a', hemiGround: '#5a3d36', hemiIntensity: 0.65, lampIntensity: 0.5, skyBg: '#7a5248' }],
+  [6.5, { sunPos: [-7, 10, -10], sunColor: '#ffb98a', sunIntensity: 1.4, hemiSky: '#e8c3c0', hemiGround: '#55423c', hemiIntensity: 0.6, lampIntensity: 0.5, skyBg: '#6d5660' }],
+  [8.5, { ...DAY, sunPos: [-1, 24, -10] }],
+  [12.5, { ...DAY, sunPos: [11, 32, -10], sunColor: '#fff6e6', sunIntensity: 2.8 }],
+  [16.5, { ...DAY, sunPos: [25, 22, -10] }],
+  [18.5, { sunPos: [33, 10, -10], sunColor: '#ff9a4d', sunIntensity: 1.8, hemiSky: '#f2c09a', hemiGround: '#5a3d36', hemiIntensity: 0.65, lampIntensity: 0.5, skyBg: '#7a5248' }],
   [20.5, NIGHT],
   [24, NIGHT],
 ];
@@ -99,12 +99,12 @@ export function walkStep(pos, dx, dz, canStep, radius = 0.22) {
 
 // Three cushions on the lounge sofa, then standing room beside it. null when all are full.
 const LOUNGE_SPOTS = [
-  ...[11.4, 12.1, 12.8].map(x => ({ x, z: 17.98, kind: 'sofa' })),
-  ...[14.5, 15.5, 16.5, 17.5, 10.2].map(x => ({ x, z: 17.5, kind: 'stand' })),
+  ...[13.8, 14.5, 15.2].map(x => ({ x, z: 10.98, kind: 'sofa' })),
+  ...[16.5, 17.4, 12.6, 19.4, 20.4].map(x => ({ x, z: 11.45, kind: 'stand' })),
 ];
 export function loungeSeatFor(index) {
   const spot = LOUNGE_SPOTS[index];
-  return spot ? { ...spot, face: 'down', cell: [Math.floor(spot.x), 17] } : null;
+  return spot ? { ...spot, face: 'down', cell: [Math.floor(spot.x), Math.floor(spot.z)] } : null;
 }
 
 // Keeps each resting worker where it already sits; newcomers take the lowest free spot.

@@ -84,7 +84,7 @@ function lamp(world,x,z,height=1.25) {
   return group;
 }
 function reception(world) {
-  const group=new THREE.Group();group.position.set(16,0,9.25);world.add(group);
+  const group=new THREE.Group();group.position.set(21,0,20.25);world.add(group);
   const shape=new THREE.Shape();
   const radius=1.45,depth=.62;
   // Elliptical front with a solid counter behind it and a walkable staff side.
@@ -137,33 +137,26 @@ export function workstationTexture(seat) {
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;displays.set(seat,map);return map;
 }
 
-export function refineInterior({world,topOf,blocked,place,ROOMS}) {
-  // Replace the lounge furniture with a tailored sofa, rug and rounded coffee table.
+export function refineInterior({world,topOf,blocked,place,ROOMS,DESKS}) {
+  // Swap the stock reception desk for the curved one.
   for(const child of [...world.children]) {
     const name=child.userData.prop;
-    if((name==='Couch_03' && Math.abs(child.position.x-11.5)<.1) ||
-       ((name==='CoffeeTable_02' || name==='Book_Group_03') && Math.abs(child.position.x-13.6)<.1 && child.position.z>18) ||
-       name==='Desk_06' || child.userData.receptionAccent) world.remove(child);
-    if(['Sign_Receptionist_01','Laptop_01','Cup_Pens_01'].includes(name) && child.position.x>=15.9 && child.position.x<=16.8 && child.position.z>9 && child.position.z<10) child.position.y+=.065;
+    if(name==='Desk_06' || child.userData.receptionAccent) world.remove(child);
+    if(['Sign_Receptionist_01','Laptop_01','Cup_Pens_01'].includes(name) && child.position.x>=20.9 && child.position.x<=21.8 && child.position.z>20 && child.position.z<21) child.position.y+=.065;
   }
-  rug(world,12.1,18.12,3.4,1.65);
-  sofa(world,12.1,17.94);
-  rounded(world,[1.16,.065,.44],[12.1,.33,18.63],walnut,.035);
-  for(const x of [11.63,12.57])for(const z of [18.49,18.77])rounded(world,[.055,.3,.055],[x,.16,z],metal,.012);
-  for(let i=0;i<3;i++)rounded(world,[.21,.035,.27],[11.89,.38+i*.035,18.61],new THREE.MeshStandardMaterial({color:['#ad7951','#426579','#c1b793'][i],roughness:.8}),.006);
-  for(const x of [10,11,12,13])blocked[18][x]=true;
-  lamp(world,9.48,16.95);lamp(world,18.55,17.45);
-  blocked[16][9]=true;blocked[17][18]=true;
-  // Small shelves and shelves of books span the lounge's back wall around the doorway.
-  for(const [x,width] of [[11.15,2.65],[16.9,2.75]]) {
-    rounded(world,[width,.035,.25],[x,.91,14.15],walnut,.008);
-    for(let i=0;i<17;i++)book(world,x-width/2+.16+i*.145,.93,14.18,['#54768d','#b17b4f','#6c785a','#d1ba87','#715774'][i%5],.075,.19+(i%4)*.027);
-  }
+  // Down-service sofa in the game lounge: tailored sofa, rug and rounded coffee table.
+  rug(world,14.5,11.5,3.4,1.65);
+  sofa(world,14.5,10.94);
+  rounded(world,[1.16,.065,.44],[14.5,.33,11.72],walnut,.035);
+  for(const x of [14.03,14.97])for(const z of [11.58,11.86])rounded(world,[.055,.3,.055],[x,.16,z],metal,.012);
+  for(let i=0;i<3;i++)rounded(world,[.21,.035,.27],[14.29,.38+i*.035,11.7],new THREE.MeshStandardMaterial({color:['#ad7951','#426579','#c1b793'][i],roughness:.8}),.006);
+  for(const x of [13,14,15])blocked[11][x]=true; // row 10 stays open: the sofa's own cells
+  for(const [x,z] of [[16.1,10.45],[9.4,12.5],[18.45,22.5]]) { lamp(world,x,z);blocked[Math.floor(z)][Math.floor(x)]=true; }
   // Wood desk tops and drawers soften the original flat atlas surfaces.
-  for(const [x,z,model] of [...[1,4,7,10].flatMap(x=>[8,11].map(z=>[x,z,'Desk_04'])),...[1,4,7,10,12,14,16].map(x=>[x,15,'Desk_01'])]) {
+  for(const [x,z,model] of DESKS) {
     const y=topOf(model);
     rounded(world,[1.46,.028,.81],[x+.5,y+.004,z+.55],wood,.018);
-    if(z===15) {
+    if(model==='Desk_01') {
       rounded(world,[.31,.51,.5],[x+.07,.26,z+.62],new THREE.MeshStandardMaterial({color:'#d3d0c4',roughness:.6}),.018);
       for(const h of [.17,.33,.47])rounded(world,[.14,.02,.025],[x+.07,h,z+.89],metal,.005);
     }
@@ -178,15 +171,15 @@ export function refineInterior({world,topOf,blocked,place,ROOMS}) {
       g.strokeStyle='#8d8a74';g.lineWidth=3;for(let line=0;line<4;line++){g.beginPath();g.moveTo(x+12,y+20+line*16);g.lineTo(x+99-(line%2)*18,y+20+line*16);g.stroke();}
     }
   });
-  rounded(world,[.95,.66,.05],[11.35,1.27,14.55],walnut,.02);
+  rounded(world,[.95,.66,.05],[1.5,.97,11.35],walnut,.02);
   const board=new THREE.Mesh(new THREE.PlaneGeometry(.88,.59),new THREE.MeshStandardMaterial({map:boardMap,roughness:.9}));
-  board.position.set(11.35,1.27,14.582);world.add(board);
-  for(const x of [10.98,11.72])rounded(world,[.025,1.15,.025],[x,.575,14.53],metal,.004);
-  blocked[14][11]=true;
-  refineOtherRooms({world,topOf,blocked,place,ROOMS});
+  board.position.set(1.5,.97,11.382);world.add(board);
+  for(const x of [1.13,1.87])rounded(world,[.025,.85,.025],[x,.425,11.33],metal,.004);
+  blocked[11][1]=true;
+  refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS});
 }
 
-function refineOtherRooms({world,topOf,blocked,place,ROOMS}) {
+function refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS}) {
   const prop=(name,x,z,options={})=>place(name,x,z,options.rot||0,{block:false,...options});
   const cream=new THREE.MeshStandardMaterial({color:'#d8d1c0',roughness:.76});
   const paper=new THREE.MeshStandardMaterial({color:'#efe9d9',roughness:.92});
@@ -221,82 +214,58 @@ function refineOtherRooms({world,topOf,blocked,place,ROOMS}) {
   prop('FolderTray_01',2.05,3.55,{y:topOf('Desk_Standing_01'),scale:.65});
   prop('Computer_Keyboard_01',2.5,3.7,{y:topOf('Desk_Standing_01')+.012,scale:.75});
   frame(5.12,.19,'EQUIPMENT','#546571',.65,1.26);
-  // Library: warm reading pool, timber tabletop and individual loose books.
-  rug(world,8.95,3.65,3.25,2.65);
-  rounded(world,[1.65,.03,.87],[9,topOf('Table_01')+.008,3.5],wood,.025);
-  lamp(world,6.45,4.15);blocked[4][6]=true;
-  prop('Desklamp_01',9.65,3.35,{y:topOf('Table_01')+.025,scale:.7});
-  papers(9.3,topOf('Table_01')+.03,3.67);
-  frame(10.5,.19,'READ & DISCOVER','#6f7c61',1.1,1.5);
-  // War room: table runner, briefing folders and a shared agenda board.
+  // Executive: warm reading pool, timber tabletop and individual loose books.
+  rug(world,3,14.65,3.25,2.65);
+  rounded(world,[1.65,.03,.87],[3,topOf('Table_01')+.008,14.5],wood,.025);
+  prop('Desklamp_01',3.65,14.35,{y:topOf('Table_01')+.025,scale:.7});
+  papers(3.3,topOf('Table_01')+.03,14.67);
+  frame(4.5,12.12,'READ & DISCOVER','#6f7c61',1.1,.7);
+  shelf(5.9,12.17,1.2,.62);
+  // Boardroom: table runner, briefing folders and a shared agenda board.
   const conference=topOf('Table_Conference_02');
   const meetingTop=new THREE.Mesh(new THREE.CylinderGeometry(1,1,.026,64),walnut);
-  meetingTop.scale.set(1.6,1,.6);meetingTop.position.set(16.5,conference+.009,3);
+  meetingTop.scale.set(1.6,1,.6);meetingTop.position.set(4.5,conference+.009,21);
   meetingTop.castShadow=meetingTop.receiveShadow=true;world.add(meetingTop);
-  rounded(world,[1.6,.008,.27],[16.5,conference+.028,3],textile,.006);
-  for(const x of [15.8,16.5,17.2]){
-    papers(x,conference+.038,3.25);
-    prop('Cup_Pens_01',x,2.7,{y:conference+.03,scale:.5});
+  rounded(world,[1.6,.008,.27],[4.5,conference+.028,21],textile,.006);
+  for(const x of [3.8,4.5,5.2]){
+    papers(x,conference+.038,21.25);
+    prop('Cup_Pens_01',x,20.7,{y:conference+.03,scale:.5});
   }
-  frame(18.1,.2,'WEEKLY AGENDA','#647b89',1.2,1.28);
-  shelf(13.5,.25,1.3,.83);
-  // Proof studio: absorptive panels, equipment case and a production desk.
+  frame(6.45,18.12,'WEEKLY AGENDA','#647b89',1.05,.72);
+  // Studio: absorptive panels, equipment case and a sign.
   const felt=new THREE.MeshStandardMaterial({color:'#41454a',bumpMap:weave,bumpScale:.008,roughness:1});
-  for(const x of [21.55,25.45])for(let i=0;i<3;i++)rounded(world,[.44,.34,.06],[x,.5+i*.37,.15],felt,.016);
-  rounded(world,[1.08,.39,.5],[25.1,.21,5.4],metal,.028);blocked[5][25]=true;
-  for(const x of [24.7,25.5])rounded(world,[.065,.13,.025],[x,.29,5.66],brass,.008);
-  rounded(world,[.9,.04,.5],[21.7,.72,4.9],wood,.02);
-  for(const x of [21.35,22.05])rounded(world,[.045,.7,.045],[x,.36,4.9],metal,.008);
-  prop('Laptop_01',21.7,4.9,{y:.745,scale:.7});blocked[4][21]=true;
-  frame(22.15,.19,'ON SET','#8d706c',.65,1.5);
-  // Ship dock: restrained industrial storage and painted safety markings.
-  for(const z of [.6,5.65])for(let i=0;i<8;i++){
-    const stripe=rounded(world,[.17,.008,.3],[27+i*.48,.015,z],textile,.001);stripe.rotation.y=-.55;
+  for(const x of [.4,9.55])for(let i=0;i<2;i++)rounded(world,[.44,.34,.06],[x,.45+i*.37,6.13],felt,.016);
+  rounded(world,[1.08,.39,.5],[8.9,.21,11.45],metal,.028);blocked[11][8]=true;
+  for(const x of [8.5,9.3])rounded(world,[.065,.13,.025],[x,.29,11.71],brass,.008);
+  frame(5.6,6.12,'ON SET','#8d706c',.65,.7);
+  // Dispatch pad: painted safety markings and its sign on the back wall.
+  for(let i=0;i<5;i++){
+    const stripe=rounded(world,[.17,.008,.3],[6.85+i*.48,.015,3.7],textile,.001);stripe.rotation.y=-.55;
   }
-  rounded(world,[1,.46,.48],[26.7,.24,.55],metal,.025);blocked[0][26]=true;
-  for(const x of [26.42,26.98])rounded(world,[.035,.13,.035],[x,.27,.8],brass,.004);
-  frame(27.4,.19,'DISPATCH','#766d55',1.05,1.32);
-  // Build floor: overhead books, team boards, desktop pads and cabinet finishes.
-  for(const x of [2.5,6.5,10.5])shelf(x,7.17,1.65,.82);
-  for(const x of [1,4,7,10])for(const z of [8,11]){
-    papers(x+.6,topOf('Desk_04')+.025,z+.8);
+  frame(5.72,.19,'DISPATCH','#766d55',.62,1.32);
+  // Workfloor: desktop pads, cabinet finishes and a team board.
+  for(const [x,z,model] of DESKS)if(model==='Desk_04'){
+    papers(x+.6,topOf(model)+.025,z+.8);
     rounded(world,[.38,.48,.48],[x+.05,.25,z+.55],cream,.02);
     for(const y of [.15,.3,.44])rounded(world,[.16,.017,.025],[x+.05,y,z+.8],metal,.004);
   }
-  frame(5.1,7.18,'TEAM NOTES','#687c72',1.1,.63);
-  // Lobby: a soft waiting-area rug and framed wall art around the reception.
-  rug(world,14.2,11.2,2.1,2.45);lamp(world,13.5,12.5);blocked[12][13]=true;
-  frame(17.55,7.2,'WELCOME','#8b735b',1.05,.65);
-  // Break room: tailored upholstered seating, side table and menu art.
-  for(const child of [...world.children])if(child.userData.prop==='Couch_03'&&child.position.x>29)world.remove(child);
-  rug(world,29.95,12.05,3.5,1.7);sofa(world,29.95,12.1);
-  for(const x of [29,30,31])blocked[12][x]=true;
-  lamp(world,28.7,12.3);blocked[12][28]=true;
-  frame(20.7,7.19,'COFFEE & BREAKS','#897658',1.3,.75);
-  for(const x of [19.4,20.05])rounded(world,[.58,.025,.43],[x,topOf('Kitchen_Counter_01')+.005,7.4],wood,.012);
-  prop('Coffee_Tray_01_Full',20.05,7.4,{y:topOf('Kitchen_Counter_01')+.025,scale:.7});
-  // Bot wing: notebooks, shelving and a small meeting corner without new seats.
-  shelf(3.8,14.18,2,.85);shelf(6.65,14.18,1.8,.85);
-  frame(1.5,14.2,'TEAM WORKSPACE','#79677c',1,.68);
-  rug(world,2.2,18.1,2.5,1.4);
-  rounded(world,[.85,.06,.47],[2.3,.38,18.1],walnut,.035);
-  for(const x of [2.02,2.58])rounded(world,[.045,.36,.045],[x,.19,18.1],metal,.006);
-  papers(2.3,.415,18.1);blocked[18][2]=true;
-  // Vault: steel lockboxes and labelled archive folders instead of more windows.
-  for(const x of [20,24.3]){
-    rounded(world,[.5,.6,.48],[x,.31,17.2],metal,.025);blocked[17][Math.floor(x)]=true;
-    rounded(world,[.08,.19,.025],[x,.36,17.45],brass,.012);
-    rounded(world,[.24,.065,.012],[x,.53,17.46],paper,.004);
+  frame(21.7,.19,'TEAM NOTES','#687c72',.65,1.28);
+  // Reception: a soft waiting-area rug.
+  rug(world,20,23,2.6,1.5);
+  // Kitchen: timber counter tops.
+  for(const x of [12.5,13.2])rounded(world,[.58,.025,.43],[x,topOf('Kitchen_Counter_01')+.005,18.4],wood,.012);
+  // Vault archive: steel lockboxes along the nook's east wall.
+  for(const z of [13.4,14.4]){
+    rounded(world,[.48,.6,.5],[25.65,.31,z],metal,.025);blocked[Math.floor(z)][25]=true;
+    rounded(world,[.025,.19,.08],[25.4,.36,z],brass,.012);
+    rounded(world,[.012,.065,.24],[25.4,.53,z],paper,.004);
   }
-  frame(23.7,14.2,'ARCHIVE INDEX','#676f70',.85,.73);
-  // Security: curved-edge worktop, document tray and equipment shelf.
+  // Security: curved-edge worktop and document tray.
   const guard=topOf('Desk_04');
-  rounded(world,[1.9,.028,.72],[28.5,guard+.009,15.5],walnut,.022);
-  prop('Computer_Keyboard_01',28.5,15.78,{y:guard+.03,scale:.75});
-  prop('FolderTray_01',29.1,15.55,{y:guard+.03,scale:.7});
-  prop('Cup_Pens_01',27.9,15.45,{y:guard+.03,scale:.65});
-  shelf(30.9,14.2,.95,.85);
-  frame(26,14.2,'SECURITY','#626f79',.7,.7);
+  rounded(world,[1.9,.028,.72],[23.5,guard+.009,11.5],walnut,.022);
+  prop('Computer_Keyboard_01',23.5,11.78,{y:guard+.03,scale:.75});
+  prop('FolderTray_01',24.1,11.55,{y:guard+.03,scale:.7});
+  prop('Cup_Pens_01',22.9,11.45,{y:guard+.03,scale:.65});
   // Record the art pass on every room for browser verification and future refinements.
   for(const room of ROOMS)room.detailPass='tailored-interior';
 }
@@ -306,8 +275,8 @@ export class SecurityViews {
   constructor(renderer,scene,materials) {
     this.renderer=renderer;this.scene=scene;this.materials=materials;this.enabled=true;this.next=0;this.last=-10;
     this.views=[
-      [[6,6,14],[6,.4,9]],[[14,6,22],[14,.5,16]],[[3,5,8],[3,.5,2]],
-      [[27,6,16],[26,.4,10]],[[22,5,22],[22,.5,16]],[[16,6,16],[16,.6,9]],
+      [[19,7,13],[19,.4,5]],[[16,7,20],[16,.5,13]],[[5,6,9],[4.5,.5,2]],
+      [[22,6,27],[22,.4,20.5]],[[5,6,27],[4.5,.5,20.5]],[[15,6,27],[15,.6,21]],
     ].map(([position,target])=>{
       const camera=new THREE.PerspectiveCamera(44,192/108,.1,100);camera.position.set(...position);camera.lookAt(...target);
       return {camera,target:new THREE.WebGLRenderTarget(192,108,{depthBuffer:true})};
@@ -316,7 +285,7 @@ export class SecurityViews {
   update(time,mainCamera) {
     if(!this.enabled || time-this.last<1.5) return;
     // Populate six stills once, then refresh only while the security station is nearby.
-    if(this.next>=6 && mainCamera.position.distanceTo(new THREE.Vector3(28.5,1,16))>16) return;
+    if(this.next>=6 && mainCamera.position.distanceTo(new THREE.Vector3(23.5,1,12))>16) return;
     const index=this.next++%this.views.length,view=this.views[index],renderer=this.renderer;
     const previous=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(view.target);renderer.render(this.scene,view.camera);

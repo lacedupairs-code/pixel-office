@@ -78,21 +78,10 @@ export function typeAtDesk(THREE, agent, time) {
   }
 }
 
-export function furnishInterior({ THREE, world, place, topOf, detailBox, std, ROOMS }) {
-  const prop = (name, x, z, opts = {}) => {
-    const group = place(name, x, z, opts.rot || 0, { block: false, ...opts });
-    if (opts.tint) group.traverse(mesh => {
-      if (!mesh.isMesh) return;
-      const tint = m => { const n = m.clone(); n.color.set(opts.tint); return n; };
-      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(tint) : tint(mesh.material);
-    });
-    return group;
-  };
+export function furnishInterior({ THREE, world, place, topOf, detailBox, std, ROOMS, DESKS }) {
+  const prop = (name, x, z, opts = {}) => place(name, x, z, opts.rot || 0, { block: false, ...opts });
   // Books, folders and personal objects make every workstation different.
-  for (const [x, z, desk] of [
-    ...[8, 11].flatMap(z => [1, 4, 7, 10].map(x => [x, z, 'Desk_04'])),
-    ...[1, 4, 7, 10, 12, 14, 16].map(x => [x, 15, 'Desk_01']),
-  ]) {
+  for (const [x, z, desk] of DESKS) {
     const y = topOf(desk);
     prop('Desklamp_01', x + .13, z + .36, { y, scale: .65 });
     prop('Cup_Pens_01', x + .82, z + .27, { y, scale: .75 });
@@ -100,53 +89,36 @@ export function furnishInterior({ THREE, world, place, topOf, detailBox, std, RO
     prop('Computer_Mouse_01', x + .84, z + .8, { y: y + .014, scale: .75 });
     prop('FolderTray_01', x + .07, z + .82, { y, scale: .65 });
   }
-  // Wall-to-wall library shelving, with multicoloured books on every shelf.
-  for (const x of [6.5, 7.5, 8.5, 9.5, 10.5, 11.5]) {
-    if (x > 8.5) prop('Shelf_05', x, .36);
-    for (const y of [.3, .64, .99]) prop(x % 2 ? 'Book_Group_01' : 'Book_Group_03', x, .55, { y, scale: .8 });
-    prop('Plant_01', x, .35, { y: 1.32, scale: .38 });
+  // Executive bookshelves, with multicoloured books on every shelf.
+  for (const x of [.65, 1.6, 7.4, 8.35]) {
+    for (const y of [.3, .64, .99]) prop(x > 5 ? 'Book_Group_01' : 'Book_Group_03', x, 12.55, { y, scale: .8 });
+    prop('Plant_01', x, 12.35, { y: 1.32, scale: .38 });
     // Individual coloured spines avoid a repeated white-book texture at close range.
     for (const y of [.29,.68,1.08]) for (let i=0;i<8;i++) {
-      detailBox(.055,.17+(i%3)*.025,.13,['#476c80','#b06648','#879166','#dbc38a','#514c64'][i%5],x-.27+i*.075,y+.1,.64);
+      detailBox(.055,.17+(i%3)*.025,.13,['#476c80','#b06648','#879166','#dbc38a','#514c64'][i%5],x-.27+i*.075,y+.1,12.64);
     }
   }
-  for (const [x,z] of [[8.6,3.5],[9.4,3.5],[15.8,3],[17.2,3]]) {
-    const y = topOf(z === 3 ? 'Table_Conference_02' : 'Table_01');
+  for (const [x,z,table] of [[2.6,14.5,'Table_01'],[3.4,14.5,'Table_01'],[3.8,21,'Table_Conference_02'],[5.2,21,'Table_Conference_02']]) {
+    const y = topOf(table);
     prop('Laptop_01', x, z, { y, scale: .75 });
     prop('Book_Group_03', x + .2, z + .2, { y, scale: .38 });
   }
-  // Reception desk accessories and a comfortable seating area.
+  // Reception desk accessories.
   const reception = topOf('Desk_06');
-  prop('Laptop_01', 16, 9.3, { y: reception, rot: 2 });
-  prop('Cup_Pens_01', 16.7, 9.45, { y: reception });
-  prop('CoatRack_01', 18.5, 8.25);
-  prop('Book_Group_03', 14.6, 11.2, { y: topOf('CoffeeTable_02'), scale: .55 });
-  // Lounge sofa, coffee table and shelves keep the four live desks intact.
-  prop('Couch_03', 11.5, 18.45, { rot: 2, tint: '#c68b5b', block: true, cells: [[10,18],[11,18],[12,18]] });
-  prop('CoffeeTable_02', 13.6, 18.4, { block: true });
-  prop('Book_Group_03', 13.6, 18.4, { y: topOf('CoffeeTable_02'), scale: .55 });
-  for (const x of [9.6,18.45]) {
-    prop('Shelf_06', x, 14.45, { scale: .8 });
-    for (const y of [.24,.6,.94]) prop('Book_Group_01', x, 14.5, { y, scale: .65 });
-    prop('Plant_01', x, 14.5, { y: 1.15, scale: .38 });
-  }
-  // Fully equipped kitchenette; table food is part of the furniture, not a fake agent.
-  // Use the side wall so the hallway door at (24,7) remains unobstructed.
-  prop('Kitchen_CounterSink_Dishes_01', 31.35, 9.5, { rot: 3, block: true });
-  prop('Kitchen_Counter_01', 31.35, 10.8, { rot: 3, block: true });
-  prop('Microwave_01', 31.35, 10.5, { y: topOf('Kitchen_Counter_01'), rot: 3, scale: .75 });
-  prop('Toaster_01', 31.35, 11.1, { y: topOf('Kitchen_Counter_01'), rot: 3, scale: .75 });
-  for (const z of [9.5,11.6]) {
-    prop('Dishes_01', 23.5, z, { y: topOf('Table_Round_02'), scale: .65 });
-    prop('Cake_01', 23.6, z, { y: topOf('Table_Round_02'), scale: .6 });
-  }
-  // Archive shelves and a utility cart, like the reference's vault.
-  for (const x of [19.5,24.4]) {
-    prop('Shelf_06', x, 15.6, { rot: x < 22 ? 1 : 3, scale: .8, block: true });
-    for (const y of [.25,.65,1]) prop('Folder_Holder_01', x, 15.6, { y, scale: .7 });
-  }
-  prop('Cart_01', 23.8, 17.65, { block: true });
-  prop('CardboardBox_01', 23.8, 17.65, { y: .48, scale: .6 });
+  prop('Laptop_01', 21, 20.3, { y: reception, rot: 2 });
+  prop('Cup_Pens_01', 21.7, 20.45, { y: reception });
+  prop('CoatRack_01', 25.5, 23.35, { block: true });
+  prop('Book_Group_03', 20, 23.4, { y: topOf('CoffeeTable_02'), scale: .55 });
+  // Fully equipped kitchen: sink beside the counters, appliances on top, snacks on the island.
+  prop('Kitchen_CounterSink_Dishes_01', 14.35, 18.4, { block: true });
+  prop('Microwave_01', 13.35, 18.4, { y: topOf('Kitchen_Counter_01'), scale: .6 });
+  prop('Toaster_01', 12.95, 18.4, { y: topOf('Kitchen_Counter_01'), scale: .6 });
+  for (const [name, x] of [['Dishes_01', 14.45], ['Cake_01', 15], ['Coffee_Tray_01_Full', 15.55]]) prop(name, x, 21.5, { y: .68, scale: .65 });
+  // Archive shelf and a utility cart beside the vault.
+  prop('Shelf_06', 25.6, 15.8, { rot: 3, scale: .8, block: true });
+  for (const y of [.25,.65,1]) prop('Folder_Holder_01', 25.6, 15.8, { y, scale: .7 });
+  prop('Cart_01', 21.6, 16.7, { block: true });
+  prop('CardboardBox_01', 21.6, 16.7, { y: .48, scale: .6 });
   // Warm wall caps and door jambs add thickness to the cutaway architecture.
   for (const r of ROOMS) {
     prop('Plant_04', r.x + .4, r.z + r.d - .5, { scale: .75, block: true });
@@ -160,9 +132,74 @@ export function furnishInterior({ THREE, world, place, topOf, detailBox, std, RO
     r.sign = plaque; r.signPosition = new THREE.Vector3(r.x + r.w / 2, r.z === 0 ? 2.03 : 1.16, r.z + .13);
   }
   // Keep the corridors clear: ornaments are attached to their room-side edge.
-  for (const [x,z] of [[.18,7.7],[19.18,8.1],[25.18,17.5]]) prop('Fire_Extinguisher_01', x, z, { y: .35, scale: .75 });
+  for (const [x,z] of [[.18,7.7],[.18,19.2],[12.18,1.4]]) prop('Fire_Extinguisher_01', x, z, { y: .35, scale: .75 });
   for (const r of ROOMS) {
+    if (r.x !== 0 && r.z !== 0) continue; // the right wing's inner walls are glass
     const trim = new THREE.Mesh(new THREE.BoxGeometry(r.w-.2,.045,.2), std('#d9c9b1'));
-    trim.position.set(r.x+r.w/2, r.z === 0 ? 1.96 : .79, r.z); world.add(trim);
+    trim.position.set(r.x+r.w/2, r.z === 0 ? 1.96 : 1.1, r.z); world.add(trim);
+  }
+}
+
+// The grounds around the building. Everything here is outside the walkable grid and the light bake.
+export function buildCampus({ THREE, world, place, fit, mergeGeometries, std, W, D, entrance }) {
+  const parts = new Map(); // colour -> geometries, merged into one mesh each
+  const add = (colour, geometry, x, y, z) => {
+    geometry.translate(x, y, z);
+    if (!parts.has(colour)) parts.set(colour, []);
+    parts.get(colour).push(geometry);
+  };
+  const box = (w, h, d, colour, x, y, z) => add(colour, new THREE.BoxGeometry(w, h, d), x, y, z);
+  const prop = (name, x, z, size, rot = 0, y = 0) => {
+    const group = place(name, x, z, rot, { block: false, y, scale: fit(name, size) });
+    group.traverse(o => { o.userData.outside = true; });
+  };
+  // Pine trees frame the left, back and right sides; the entrance stays open.
+  const pines = [];
+  for (let z = -2; z <= D + 3; z += 2.3) pines.push([-3, z], [-5.4, z + 1.1]);
+  for (let x = -1; x <= W + 1; x += 2.3) pines.push([x, -3.4], [x + 1.1, -5.8]);
+  for (let z = -1; z <= D; z += 2.3) {
+    if (Math.abs(z - entrance.z) > 3.5) pines.push([W + 3.4, z], [W + 5.8, z + 1.1]);
+  }
+  pines.forEach(([x, z], i) => {
+    const s = .85 + (i * 37 % 10) / 22;
+    add('#5a4330', new THREE.CylinderGeometry(.11 * s, .15 * s, .6 * s, 6), x, .3 * s, z);
+    for (let tier = 0; tier < 3; tier++) add(i % 3 ? '#2f5538' : '#264a33', new THREE.ConeGeometry((.95 - tier * .22) * s, 1.05 * s, 7), x, (.95 + tier * .55) * s, z);
+  });
+  // Front-left stone planter bed with hedges and benches.
+  box(8.4, .08, 3, '#4a3828', 4.8, 0, 26.4);
+  for (const z of [24.85, 27.95]) box(8.7, .3, .22, '#a7a49a', 4.8, .1, z);
+  for (const x of [.55, 9.05]) box(.22, .3, 2.9, '#a7a49a', x, .1, 26.4);
+  for (const x of [1.6, 3.7, 5.8, 7.9]) prop('Small_Hedge_01', x, 25.7, 1.5, 0, .03);
+  for (const x of [2.7, 6.9]) prop('Benchseat_01', x, 28.9, 1.6, 2);
+  // Front-right patio: wooden deck, pergola, meeting table and cafe table.
+  box(10, .09, 5.4, '#9a6c44', 20.6, 0, 27.4);
+  for (let z = 25; z < 30; z += .45) box(10, .005, .025, '#6f4a2c', 20.6, .048, z);
+  for (const x of [17.6, 23]) for (const z of [25.1, 29]) box(.16, 2.2, .16, '#7a5233', x, 1.1, z);
+  for (const z of [25.1, 29]) box(5.9, .16, .14, '#7a5233', 20.3, 2.22, z);
+  for (let x = 17.6; x <= 23.1; x += .6) box(.1, .08, 4.4, '#8d6240', x, 2.34, 27.05);
+  prop('Table_Conference_01', 20.3, 27.1, 2.8, 0, .05);
+  for (const x of [19.4, 21.2]) { prop('Chair_04', x, 26, .8, 0, .05); prop('Chair_04', x, 28.2, .8, 2, .05); }
+  prop('Table_Round_01', 24.4, 27.4, 1.2, 0, .05);
+  prop('Chair_09', 23.5, 27.4, .7, 1, .05); prop('Chair_09', 25.3, 27.4, .7, 3, .05);
+  // Right-side covered entrance: posts, glass canopy.
+  const z = entrance.z + .5;
+  for (const x of [W + .45, W + 2.8]) for (const dz of [-1.4, 1.4]) box(.12, 1.9, .12, '#2f363d', x, .95, z + dz);
+  for (const dz of [-1.4, 0, 1.4]) box(2.6, .08, .08, '#2f363d', W + 1.6, 1.92, z + dz);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, .04, 3), std('#bfe3ee', { transparent: true, opacity: .28, roughness: .05, depthWrite: false }));
+  canopy.position.set(W + 1.6, 1.98, z); canopy.userData.outside = true; world.add(canopy);
+  // Awnings along the front windows.
+  for (const x of [2.5, 7.5, 15]) {
+    box(3.2, .05, .55, '#3d5560', x, .62, D + .32);
+    for (const dx of [-1.5, 1.5]) box(.05, .62, .05, '#2f363d', x + dx, .31, D + .55);
+  }
+  // Utility units behind the workfloor, street trees, lamps and benches.
+  for (const x of [20.5, 22.5, 24.5]) prop('Aircon_01', x, -1.2, 1.3);
+  for (const [x, tz] of [[-1.5, D + 2.5], [11, D + 4], [W + 2.5, D + 3], [W + 2, 15]]) prop('Tree_Round_01', x, tz, 2.2);
+  for (const [x, lz] of [[-1.2, 12], [9.8, D + 1.6], [13.2, D + 1.6], [W + 3.8, entrance.z + 2.8]]) prop('LampPost_01', x, lz, .8);
+  prop('Benchseat_01', W + 2, 17.4, 1.6, 3);
+  for (const [colour, geometries] of parts) {
+    const mesh = new THREE.Mesh(mergeGeometries(geometries), std(colour));
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.outside = true; world.add(mesh);
+    for (const geometry of geometries) geometry.dispose();
   }
 }
