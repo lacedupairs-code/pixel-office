@@ -36,7 +36,7 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
         let campus = false;
         scene.traverse(o => { if (o.userData.prop || o.userData.outside || o.isSprite || o.geometry?.type === 'PlaneGeometry') campus = true; });
         return !campus && !BAKED.on && !!skyline.root.parent && !!rocket.group.parent &&
-          !!skyline.orrery && skyline.beacons.size >= 2 && controls.target.toArray().join() === '13,0,12';
+          !!skyline.orrery && skyline.beacons.size >= 2 && Math.hypot(controls.target.x - 13, controls.target.y, controls.target.z - 12) < 1e-6;
       }));
       if (captureDir) await page.screenshot({path:`${captureDir}/skyline-overview.png`});
       await page.locator('#immersive').click();
