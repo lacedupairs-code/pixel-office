@@ -7,12 +7,15 @@
 // scaled by the ratio of hip heights. The result is an ordinary AnimationClip for the target.
 import * as THREE from "three";
 
-export const UAL_TO_SYNTY = {
+export const UAL_BODY = {
   Pelvis: "DEF-hips", spine_01: "DEF-spine.001", spine_02: "DEF-spine.002", spine_03: "DEF-spine.003", neck_01: "DEF-neck", head: "DEF-head",
   clavicle_l: "DEF-shoulder.L", UpperArm_L: "DEF-upper_arm.L", lowerarm_l: "DEF-forearm.L", Hand_L: "DEF-hand.L",
   clavicle_r: "DEF-shoulder.R", UpperArm_R: "DEF-upper_arm.R", lowerarm_r: "DEF-forearm.R", Hand_R: "DEF-hand.R",
   Thigh_L: "DEF-thigh.L", calf_l: "DEF-shin.L", Foot_L: "DEF-foot.L", ball_l: "DEF-toe.L",
   Thigh_R: "DEF-thigh.R", calf_r: "DEF-shin.R", Foot_R: "DEF-foot.R", ball_r: "DEF-toe.R",
+};
+export const UAL_TO_SYNTY = {
+  ...UAL_BODY,
   thumb_01_l: "DEF-thumb.01.L", thumb_02_l: "DEF-thumb.02.L", thumb_03_l: "DEF-thumb.03.L",
   thumb_01_r: "DEF-thumb.01.R", thumb_02_r: "DEF-thumb.02.R", thumb_03_r: "DEF-thumb.03.R",
   indexFinger_01_l: "DEF-f_index.01.L", indexFinger_02_l: "DEF-f_index.02.L", indexFinger_03_l: "DEF-f_index.03.L",
@@ -46,6 +49,13 @@ export function retargetClips(target, source, sourceClips, opts) {
   target.updateMatrixWorld(true);
   const tRestW = new Map(pairs.map((p) => [p.t, p.t.getWorldQuaternion(new THREE.Quaternion())]));
   const tHip = tBones.get(hipName), tHipRest = tHip.getWorldPosition(new THREE.Vector3());
+  // The crew bind pose stands on y=0. Track the soles below both ankles and
+  // toes in bone space, so foot rotation and a tilted armature are respected.
+  const soles = (opts.groundFeet || []).map(name => {
+    const bone = tBones.get(name);
+    const point = bone.getWorldPosition(new THREE.Vector3()).setY(0);
+    return { bone, local: bone.worldToLocal(point) };
+  });
   const mixer = new THREE.AnimationMixer(source);
   const rest = sourceClips.find((c) => c.name === opts.restClip);
   // read the rest pose while the rest clip is still holding it: once an action stops, the mixer
@@ -67,6 +77,7 @@ export function retargetClips(target, source, sourceClips, opts) {
     const times = new Float32Array(frames);
     const qv = new Map(pairs.map((p) => [p.t, new Float32Array(frames * 4)]));
     const hipPos = new Float32Array(frames * 3);
+    const seated = soles.length && clip.name.startsWith("Sitting_");
     for (let f = 0; f < frames; f++) {
       const t = Math.min(clip.duration, f / fps); times[f] = t;
       mixer.setTime(t); source.updateMatrixWorld(true);
@@ -79,12 +90,24 @@ export function retargetClips(target, source, sourceClips, opts) {
         b.quaternion.copy(pw.invert().multiply(q));
         if (b === tHip) {
           v.copy(sHip.getWorldPosition(new THREE.Vector3()).sub(sHipRest).multiplyScalar(ratio)).add(tHipRest);
+          // Seat coordinates already locate the pelvis. Drop the source's
+          // backward chair approach before converting to the parent's axes.
+          if (seated) { v.x = tHipRest.x; v.z = tHipRest.z; }
           b.parent.updateMatrixWorld(true); inv.copy(b.parent.matrixWorld).invert(); v.applyMatrix4(inv);
           if (opts.inPlace) { const r = restLocal.get(b).p; v.x = r.x; v.z = r.z; } // stay over the spot (walk cycles)
           b.position.copy(v); v.toArray(hipPos, f * 3);
         }
         b.updateMatrixWorld(true);
         b.quaternion.toArray(qv.get(b), f * 4);
+      }
+      if (soles.length) {
+        let floor = Infinity;
+        for (const { bone, local } of soles) floor = Math.min(floor, v.copy(local).applyMatrix4(bone.matrixWorld).y);
+        // Bake contact into the shared pelvis track once, leaving root scale
+        // and each worker's world position untouched during playback.
+        v.setFromMatrixPosition(tHip.matrixWorld);
+        v.y -= floor;
+        v.applyMatrix4(inv).toArray(hipPos, f * 3);
       }
     }
     action.stop();
