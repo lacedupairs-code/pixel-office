@@ -3,6 +3,37 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.OFFICE_TEST_URL || 'http://localhost:7012';
 const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
+const crewPath = '/office/assets/crew.glb';
+const stockPeople = path => path.startsWith('/synty/characters/');
+
+async function checkCrew(page) {
+  const clips = ['Idle_Loop', 'Walk_Loop', 'Walk_Formal_Loop', 'Sitting_Idle_Loop', 'Sitting_Talking_Loop',
+    'Interact', 'Dance_Loop', 'PickUp_Table', 'Idle_Talking_Loop'];
+  const issues = await page.evaluate(names => {
+    const problems = [];
+    const pelvises = new Set();
+    for (const { body, look } of __office.agents) {
+      const { character, model, actions } = body;
+      const variants = [], meshes = [];
+      model.traverse(node => {
+        if (/^Crew_[a-z0-9]+$/.test(node.name)) variants.push(node);
+        if (node.isMesh) meshes.push(node);
+      });
+      const selected = new Set();
+      variants[0]?.traverseVisible(node => selected.add(node));
+      if (character !== 'Crew_' + look || variants.length !== 1 || variants[0].name !== character ||
+          !meshes.length || meshes.some(m => !selected.has(m) || !m.isSkinnedMesh)) problems.push(character + ' variant');
+      const hip = model.getObjectByName('Pelvis');
+      if (!hip || pelvises.has(hip)) problems.push(character + ' shared bones');
+      pelvises.add(hip);
+      if (Object.keys(actions).length !== 9 || names.some(name => !actions[name] ||
+          actions[name].getClip() !== __office.MODELS.crew.clips.get(name) ||
+          actions[name].getRoot() !== model)) problems.push(character + ' clips');
+    }
+    return problems;
+  }, clips);
+  assert.deepEqual(issues, []);
+}
 
 (async () => {
   const browser = await chromium.launch({ channel: process.env.OFFICE_TEST_BROWSER || 'msedge', headless: true });
@@ -29,6 +60,29 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
     const skyline = await page.evaluate(() => !!__office.skyline);
     assert.equal(skyline, servedSkyline, 'A served GLB must validate and become the active office');
     if (skyline) {
+      assert(requests.includes(crewPath));
+      assert(!requests.some(stockPeople), 'Custom cast must skip FBX people');
+      await checkCrew(page);
+      // Check deformed vertices after the initial blend, not bind-pose geometry bounds.
+      await page.waitForFunction(() => __office.CAST.build.body.mixer.time > .4);
+      const poses = await page.evaluate(async () => {
+        const { Box3, Vector3 } = await import('/vendor/three/build/three.module.js');
+        return [__office.CAST.jarvis, __office.CAST.build].map(a => {
+          const { model } = a.body;
+          a.group.updateMatrixWorld(true);
+          const bounds = new Box3().setFromObject(model, true);
+          const hip = model.getObjectByName('Pelvis').getWorldPosition(new Vector3());
+          const seat = __office.SEATS[a.seatId];
+          return { y: bounds.min.y, height: bounds.max.y, scale: model.scale.toArray(),
+            seatOffset: Math.hypot(hip.x - seat.x, hip.z - seat.z), hipY: hip.y };
+        });
+      });
+      for (const pose of poses) {
+        assert(Math.abs(pose.y) < .04, 'Grounded shoes, lowest vertex at ' + pose.y);
+        assert.deepEqual(pose.scale, [.91, .91, .91]);
+      }
+      assert(poses[0].height > 1.4 && poses[0].height < 1.85);
+      assert(poses[1].seatOffset < .08 && poses[1].hipY > .35 && poses[1].hipY < .65, 'Seated over the chair');
       assert(!requests.some(path => path.startsWith('/synty/baked/')));
       assert.equal(await page.locator('#labels > *').count(), 0);
       assert(await page.evaluate(() => {
@@ -45,11 +99,13 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
       assert(await page.locator('#insp').isVisible());
       await page.keyboard.press('b');
       await page.locator('#bossPrompt').waitFor();
+      assert(await page.evaluate(() => !!__office.scene.getObjectByName('Crew_lead')));
       await page.keyboard.press('e');
       assert(await page.locator('#insp .n').isVisible());
       assert.equal(await page.locator('#labels > *').count(), 0);
       await page.keyboard.press('b');
       await page.locator('#agentPicker').selectOption('hermes');
+      assert.equal(await page.locator('#insp .n').innerText(), 'Hermes');
     } else await page.evaluate(() => __office.select(__office.CAST.hermes));
     await page.locator('.av img').waitFor();
     assert((await page.locator('.av img').getAttribute('src')).startsWith('data:image/png'));
@@ -115,6 +171,7 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
     await page.goto(`${base}/?night=0`);
     await page.waitForFunction(() => !!window.__office, null, { timeout: 120000 });
     assert.match(await page.locator('#mode').innerText(), /LIVE/);
+    if (skyline) await checkCrew(page);
     assert(await page.evaluate(() => __office.agents.every(a => !a.body.robot && a.body.character)));
     assert.equal(await page.locator('#sWait').innerText(), '2');
     assert.equal(await page.evaluate(()=>__office.LIVE.agents.get('task:fixture-task').status),'waiting');
@@ -195,10 +252,26 @@ const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
     assert.equal(await page.evaluate(() => __office.controls.enableDamping),true);
     const layout = () => page.evaluate(() => JSON.stringify([__office.SEATS, __office.blocked]));
     const initialLayout = await layout();
+    if (skyline) {
+      await page.route('**' + crewPath, route => route.fulfill({status:404, body:''}));
+      for (const override of ['&crew=legacy', '']) {
+        requests.length = 0;
+        await page.goto(`${base}/?demo=1&q=low${override}`);
+        await page.waitForFunction(() => !!window.__office, null, {timeout:120000});
+        assert.equal(requests.includes(crewPath), !override);
+        assert(requests.some(stockPeople));
+        assert(await page.evaluate(() => !!__office.skyline && !__office.MODELS.crew &&
+          __office.agents.every(a => a.body.character.startsWith('SK_Chr_') && Object.keys(a.body.actions).length === 9)));
+        assert.equal(await layout(), initialLayout);
+      }
+      await page.unroute('**' + crewPath);
+    }
     requests.length = 0;
     await page.goto(`${base}/?demo=1&campus=1&q=low&baked=0`);
     await page.waitForFunction(() => !!window.__office, null, {timeout:120000});
     assert(!requests.includes('/office/assets/skyline.glb'));
+    assert(!requests.includes(crewPath));
+    assert(await page.evaluate(() => __office.CAST.hermes.body.character.startsWith('SK_Chr_')));
     assert(await page.evaluate(() => !__office.skyline && !!__office.MODELS.Desk_04 && !!__office.rocket.group.parent));
     assert.equal(await layout(), initialLayout);
     await page.route('**/office/assets/skyline.glb', route => route.fulfill({status:404, body:''}));

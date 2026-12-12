@@ -240,12 +240,13 @@ import { newestConversations, conversationLink, conversationModel } from "./conv
 import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, assignLounge, isDownState } from "./office-features.mjs";
 import { W, D, LAYOUT, HALL, ROOMS as CAMPUS_ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } from "./campus-layout.mjs";
 import { loadSkyline, skylineOverview } from "./skyline.mjs";
+import { readCrew, prepareCrew, disposeCrew } from "./crew.mjs";
 import * as THREE from "three";
 import { DETAIL_PROPS, furnishInterior, buildCampus, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
 import { refineInterior, workstationTexture, styleHair, SecurityViews, smoothCharacterGeometry } from "./premium.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
-import { retargetClips, UAL_TO_SYNTY } from "./retarget.js";
+import { retargetClips, UAL_BODY, UAL_TO_SYNTY } from "./retarget.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -622,17 +623,37 @@ const CHARS = { jarvis: "SK_Chr_Business_Male_01", build: "SK_Chr_Developer_Male
   chief: "SK_Chr_Boss_Male_01", scout: "SK_Chr_Business_Female_02", ollama: "SK_Chr_Business_Male_04" };
 const NEEDED_CLIPS = ["Idle_Loop", "Walk_Loop", "Walk_Formal_Loop", "Sitting_Idle_Loop", "Sitting_Talking_Loop", "Interact", "Dance_Loop", "PickUp_Table", "Idle_Talking_Loop"];
 async function loadAll() {
-  const charFiles = [...new Set(Object.values(CHARS))];
+  const options = { names: UAL_TO_SYNTY, restClip: "A_TPose", hip: "Pelvis", clips: NEEDED_CLIPS };
+  const library = loader.loadAsync("assets/characters/AnimationLibrary_Godot_Standard.gltf");
+  if (skyline && q.get("crew") !== "legacy") {
+    try {
+      const [root, ual] = await Promise.all([readCrew(), library]);
+      const cloneLook = prepareCrew(root, Object.keys(CHARS), Object.keys(UAL_BODY));
+      const clips = retargetClips(root, ual.scene, ual.animations, {
+        ...options, groundFeet: ["Foot_L", "Foot_R", "ball_l", "ball_r"],
+      });
+      for (const name of NEEDED_CLIPS) {
+        const clip = clips.get(name);
+        if (!clip || !(clip.duration > 0) || !clip.validate() || clip.tracks.length < Object.keys(UAL_BODY).length + 1) {
+          throw new Error(`Invalid crew animation ${name}`);
+        }
+      }
+      MODELS.crew = { cloneLook, clips };
+    } catch (error) {
+      console.warn("Custom crew unavailable, using the licensed characters.", error);
+    }
+  }
+  const charFiles = MODELS.crew ? [] : [...new Set(Object.values(CHARS))];
   // Only the box carried by moving workers is needed alongside the high-rise.
   const jobs = [
     ...(skyline ? ["CardboardBox_01"] : PROPS).map((n) => [n, `/synty/fbx/SM_Prop_${n}.fbx`, "prop"]),
     ...charFiles.map((n) => [n, `/synty/characters/${n}.fbx`, "char"]),
-    ["ual", "assets/characters/AnimationLibrary_Godot_Standard.gltf", "gltf"],
+    ["ual", null, "gltf"],
   ];
   let done = 0;
   const tick = () => (document.getElementById("loading").textContent = `LOADING THE OFFICE… ${++done}/${jobs.length}`);
   await Promise.all(jobs.map(async ([n, url, kind]) => {
-    if (kind === "gltf") { MODELS[n] = await loader.loadAsync(url); return tick(); }
+    if (kind === "gltf") { MODELS[n] = await library; return tick(); }
     const obj = await fbxLoader.loadAsync(url).catch(error => {
       if (!skyline || kind !== "prop") throw error;
       console.warn("Carried box unavailable.", error);
@@ -645,7 +666,7 @@ async function loadAll() {
     MODELS[n] = { scene: obj }; tick();
   }));
   // the animation library, retargeted once onto each Synty character
-  for (const n of charFiles) MODELS[n].clips = retargetClips(MODELS[n].scene, MODELS.ual.scene, MODELS.ual.animations, { names: UAL_TO_SYNTY, restClip: "A_TPose", hip: "Pelvis", clips: NEEDED_CLIPS });
+  for (const n of charFiles) MODELS[n].clips = retargetClips(MODELS[n].scene, MODELS.ual.scene, MODELS.ual.animations, options);
 }
 // A prop centred on its footprint at (x, z), turned by quarter turns (rot 0 faces +z, towards the camera).
 function place(name, x, z, rot = 0, opts = {}) {
@@ -862,22 +883,31 @@ function buildRocket() {
 }
 
 // =============================================================================================
-// Agents: animated POLYGON human coworkers, driven by the existing live feed
+// Agents: animated human coworkers, driven by the existing live feed
 // =============================================================================================
 const agents = [];
 const CAST = {};
 const labelsEl = document.getElementById("labels");
 // Every live worker is a rigged human, including unknown agents and bots.
 function makeBody(look) {
-  const syntyName = CHARS[look] || CHARS.part3;
-  const src = MODELS[syntyName];
-  const model = SkeletonUtils.clone(src.scene);
-  dressHuman(THREE, model, look);
-  styleHair(model, look);
+  const resolvedLook = Object.hasOwn(CHARS, look) ? look : "part3";
+  const character = MODELS.crew ? "Crew_" + resolvedLook : CHARS[resolvedLook];
+  const src = MODELS.crew || MODELS[character];
+  const model = MODELS.crew ? src.cloneLook(character) : SkeletonUtils.clone(src.scene);
+  if (!MODELS.crew) {
+    dressHuman(THREE, model, resolvedLook);
+    styleHair(model, resolvedLook);
+  }
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
   const mixer = new THREE.AnimationMixer(model);
   const actions = {}; for (const [n, clip] of src.clips) actions[n] = mixer.clipAction(clip);
-  return { model, mixer, actions, robot: false, character: syntyName };
+  return { model, mixer, actions, robot: false, character };
+}
+function disposeBody({ mixer, model }) {
+  mixer.stopAllAction();
+  mixer.uncacheRoot(model);
+  if (MODELS.crew) disposeCrew(model);
+  else disposeHuman(model);
 }
 // [Synty character clip, robot clip]
 const ANIM = { idle: ["Idle_Loop", "Idle"], walk: ["Walk_Loop", "Walking"], sit: ["Sitting_Idle_Loop", "Sitting"], work: ["Sitting_Talking_Loop", "Sitting"], happy: ["Dance_Loop", "Dance"], wave: ["Interact", "Wave"], carry: ["Walk_Formal_Loop", "Walking"], yes: ["PickUp_Table", "ThumbsUp"], talk: ["Idle_Talking_Loop", "Yes"] };
@@ -924,7 +954,7 @@ function sitDown(a, s) {
 function removeAgent(a) {
   setAlarm(a, []);
   world.remove(a.group); a.el?.remove();
-  a.body.mixer.stopAllAction(); a.body.mixer.uncacheRoot(a.body.model); disposeHuman(a.body.model);
+  disposeBody(a.body);
   a.ring.geometry.dispose(); a.ring.material.dispose();
   agents.splice(agents.indexOf(a), 1); if (CAST[a.id] === a) delete CAST[a.id];
   if (selected === a) select(null); refreshStats();
@@ -1276,9 +1306,16 @@ function portraitFor(a) {
   const headPosition = new THREE.Vector3(0,.99,0);
   body.model.traverse(o => { if (o.isBone && o.name === 'head') o.getWorldPosition(headPosition); });
   const pc = new THREE.PerspectiveCamera(30,1,.01,20);
-  pc.position.copy(headPosition).add(new THREE.Vector3(0,-.025,.75));
-  pc.lookAt(headPosition.x,headPosition.y-.055,headPosition.z);
-  pr.render(ps,pc); const url = pr.domElement.toDataURL(); pr.dispose(); disposeHuman(body.model);
+  if (MODELS.crew) {
+    // Use the posed silhouette for vertical framing, including hair and hats.
+    headPosition.y = new THREE.Box3().setFromObject(body.model, true).max.y - .24;
+    pc.position.copy(headPosition).add(new THREE.Vector3(0, 0, 1.08));
+    pc.lookAt(headPosition);
+  } else {
+    pc.position.copy(headPosition).add(new THREE.Vector3(0,-.025,.75));
+    pc.lookAt(headPosition.x,headPosition.y-.055,headPosition.z);
+  }
+  pr.render(ps,pc); const url = pr.domElement.toDataURL(); pr.dispose(); disposeBody(body);
   portraits.set(a.look,url); return url;
 }
 function renderInspector() {
@@ -1433,7 +1470,7 @@ function exitBoss() {
   if (!boss) return;
   const { actor, saved } = boss; boss = null;
   world.remove(actor.group); actor.el?.remove();
-  actor.body.mixer.stopAllAction(); actor.body.mixer.uncacheRoot(actor.body.model); disposeHuman(actor.body.model);
+  disposeBody(actor.body);
   camera.position.copy(saved.pos); controls.target.copy(saved.target); camera.fov = saved.fov; camera.updateProjectionMatrix();
   cam.follow = agents.includes(saved.follow) ? saved.follow : null; cam.goal = saved.goal;
   controls.enabled = true; controls.update();
