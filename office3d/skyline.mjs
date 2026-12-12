@@ -1,4 +1,4 @@
-import { Box3, LoadingManager, Vector3 } from 'three';
+import { Box3, Color, LoadingManager, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { W, D } from './campus-layout.mjs';
 
@@ -28,7 +28,8 @@ export async function loadSkyline(query, read = readSkyline) {
 // Work on the detached scene. City towers can extend far beyond the playable floor.
 export function prepareSkyline(root) {
   const floor = new Box3(), bounds = new Box3();
-  const city = new Set(), beacons = new Set();
+  const city = new Set(), beacons = new Set(), cityWindows = new Map();
+  const windowTints = ['#ffbd85', '#a1ceff', '#ffe5ae', '#7bcfff'];
   let orrery, hasCity = false, hasInterior = false;
   root.updateMatrixWorld(true);
   root.traverseVisible(node => {
@@ -62,6 +63,13 @@ export function prepareSkyline(root) {
         m.roughness = .09;
       }
       if (m.name === 'BeaconIce' || m.name === 'BeaconGold') beacons.add(m);
+      if (city.has(node) && /^Night[0-3]$/.test(m.name) && m.emissive && !cityWindows.has(m)) {
+        const tint = new Color(windowTints[m.name.at(-1)]);
+        cityWindows.set(m, {
+          base: m.color.clone(), emission: m.emissive.clone(),
+          dusk: m.emissive.clone().multiply(tint),
+        });
+      }
     }
     node.castShadow = node.receiveShadow = !city.has(node) && !materials.some(m => m.transparent || m.transmission > 0);
   });
@@ -70,7 +78,7 @@ export function prepareSkyline(root) {
       floor.min.x < -W || floor.min.z < -D || floor.max.x > W * 2 || floor.max.z > D * 2) {
     throw new Error('Skyline does not cover the campus-8 floor');
   }
-  return { root, orrery, beacons };
+  return { root, orrery, beacons, cityWindows };
 }
 
 // Fit a perspective camera by projecting the cutaway corners onto the camera basis.

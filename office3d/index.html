@@ -238,7 +238,7 @@ import { escapeHTML as esc, safeLink, appHealth, createLivePoller } from "./live
 import { blockedWorkers } from "./blocked-work.mjs";
 import { newestConversations, conversationLink, conversationModel } from "./conversations.mjs";
 import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, assignLounge, isDownState } from "./office-features.mjs";
-import { W, D, LAYOUT, HALL, ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } from "./campus-layout.mjs";
+import { W, D, LAYOUT, HALL, ROOMS as CAMPUS_ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } from "./campus-layout.mjs";
 import { loadSkyline, skylineOverview } from "./skyline.mjs";
 import * as THREE from "three";
 import { DETAIL_PROPS, furnishInterior, buildCampus, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
@@ -263,6 +263,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // =============================================================================================
 const q = new URLSearchParams(location.search);
 let skyline = null;
+let ROOMS = CAMPUS_ROOMS;
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 let reducedMotion = motionPreference.matches;
 const MOBILE = matchMedia("(pointer: coarse)").matches || innerWidth < 800;
@@ -348,6 +349,8 @@ function applyQuality() {
   bloom.enabled = !skyline || HIGH;
   smaa.enabled = HIGH;
   if (securityViews) securityViews.enabled = HIGH;
+  // Zero-intensity area lights still cost shader work. Keep the four local lights on low.
+  if (skyline) for (const light of bounceLights) light.visible = HIGH;
   const shadowType = skyline ? THREE.PCFShadowMap : HIGH ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
   if (renderer.shadowMap.type !== shadowType) {
     renderer.shadowMap.type = shadowType;
@@ -388,6 +391,21 @@ sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 100 });
 scene.add(sun);
 const roomLights = [];
+const skylineLights = [];
+function addSkylineLights() {
+  for (const [x, y, z, color, day, night] of [
+    [3, 2.2, 1.85, "#78baff", 6, 9],       // server racks
+    [3.4, 2.25, 8.1, "#ffbf88", 5.5, 8.5], // sound studio
+    [15.5, 1.95, 15, "#53e4ff", 5, 6.5],   // hologram table
+    [22.6, 2.1, 19.5, "#ffd09a", 5, 7.5],  // HQ reception
+  ]) {
+    const light = new THREE.PointLight(color, day, 4.8, 2);
+    light.position.set(x, y, z);
+    light.castShadow = false;
+    world.add(light);
+    skylineLights.push({ light, day, night });
+  }
+}
 RectAreaLightUniformsLib.init();
 const bounceLights = [];
 for (const [x,z,width] of [[15.5,12.5,5],[20.5,19.5,3],[4,20.5,5]]) { // lounge, reception, boardroom
@@ -1058,9 +1076,15 @@ function lightSkyline(lamp) {
   scene.environmentIntensity = .32 - .1 * lamp;
   scene.background = new THREE.Color("#829bb8").lerp(new THREE.Color("#10192f"), lamp);
   scene.fog.color.copy(scene.background);
-  bloom.strength = .13 + .09 * lamp;
+  bloom.strength = THREE.MathUtils.lerp(.07, .12, lamp);
   bloom.threshold = 1.35 - .25 * lamp;
   for (const m of skyline.beacons) m.emissiveIntensity = 2.15 + .45 * lamp;
+  for (const { light, day, night } of skylineLights) light.intensity = THREE.MathUtils.lerp(day, night, lamp);
+  for (const [m, { base, emission, dusk }] of skyline.cityWindows) {
+    m.color.copy(base).multiplyScalar(.5 + .5 * lamp);
+    m.emissive.copy(emission).lerp(dusk, .3 * lamp);
+    m.emissiveIntensity = .15 + .85 * lamp;
+  }
 }
 function addRoomLights() {
   for (const r of ROOMS) {
@@ -1262,8 +1286,11 @@ function renderInspector() {
   if (skyline && document.activeElement !== agentPicker) agentPicker.value = selected?.id || "";
   if (!selected) { el.innerHTML = `<h3>INSPECTOR</h3><div class="empty">Click anyone to follow them. Drag to move, scroll or pinch to zoom. Use the camera buttons below, or turn on Rotate to look around.</div>`; return; }
   const a = selected, link = safeLink(a.link), [cx, cz] = cellOf(a), r = ROOMS.find((x) => x.id === zone[cz][cx]);
+  let locationName = "Hallway";
+  if (r) locationName = skyline ? r.name : r.name[0] + r.name.slice(1).toLowerCase();
+  if (skyline && r?.id === "lounge" && cx >= NOOK.x) locationName = "Laboratory";
   el.innerHTML = `<h3>INSPECTOR · ${cam.follow === selected ? "FOLLOWING" : "SELECTED"}</h3><div class="who"><div class="av" style="background:${ORG[a.org]}22;border-color:${ORG[a.org]}"><img alt="${esc(a.name)} portrait" src="${portraitFor(a)}"></div><div><div class="n">${esc(a.name)}</div><div class="r">${esc(a.role)}</div><span class="tag" style="background:${ORG[a.org]}">${a.org.toUpperCase()}</span></div></div>
-    <div class="kv"><span>Status</span><span>${esc(STATUS_TEXT[a.status] || a.status)}</span><span>Doing</span><span>${esc(a.doing || "Nothing right now")}</span><span>Where</span><span>${r ? r.name[0] + r.name.slice(1).toLowerCase() : "Hallway"}</span></div>
+    <div class="kv"><span>Status</span><span>${esc(STATUS_TEXT[a.status] || a.status)}</span><span>Doing</span><span>${esc(a.doing || "Nothing right now")}</span><span>Where</span><span>${esc(locationName)}</span></div>
     ${skyline && a.bubbleUntil > now ? `<div class="empty">${esc(a.bubble)}</div>` : ""}
     ${(a.errorGroups || []).map(problemHTML).join("")}
     ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">OPEN IN ${a.org === "LacedupBot" ? "LACEDUPBOT" : a.org === "HQ" ? "HQ" : "JARVIS"} ▸</a>` : ""}`;
@@ -1905,6 +1932,13 @@ function frame() {
   try { await loadAll(); } catch (e) { document.getElementById("loading").textContent = "COULDN'T LOAD THE MODELS: " + e.message; return; }
   if (skyline) {
     world.add(skyline.root);
+    addSkylineLights();
+    const names = {
+      war: "Briefing room", exec: "Executive office", studio: "Sound studio", server: "Server room",
+      break: "Espresso bar", lobby: "HQ reception", lounge: "Hologram lounge", bullpen: "Workfloor",
+    };
+    ROOMS = CAMPUS_ROOMS.map(room => ({ ...room, name: names[room.id] }));
+    loungeTool.title = "See the lounge’s hologram table and agent seating";
     document.documentElement.classList.add("skyline");
     agentPicker.hidden = false;
     document.querySelector(".tools").prepend(document.getElementById("mode"));
