@@ -79,7 +79,7 @@ export function typeAtDesk(THREE, agent, time) {
 }
 
 export function furnishInterior({ THREE, world, place, topOf, detailBox, std, ROOMS, DESKS }) {
-  const prop = (name, x, z, opts = {}) => place(name, x, z, opts.rot || 0, { block: false, ...opts });
+  const prop = (name, x, z, opts = {}) => place(name, x, z, opts.rot || 0, opts);
   // Books, folders and personal objects make every workstation different.
   for (const [x, z, desk] of DESKS) {
     const y = topOf(desk);
@@ -107,21 +107,21 @@ export function furnishInterior({ THREE, world, place, topOf, detailBox, std, RO
   const reception = topOf('Desk_06');
   prop('Laptop_01', 21, 20.3, { y: reception, rot: 2 });
   prop('Cup_Pens_01', 21.7, 20.45, { y: reception });
-  prop('CoatRack_01', 25.5, 23.35, { block: true });
+  prop('CoatRack_01', 25.5, 23.35);
   prop('Book_Group_03', 20, 23.4, { y: topOf('CoffeeTable_02'), scale: .55 });
   // Fully equipped kitchen: sink beside the counters, appliances on top, snacks on the island.
-  prop('Kitchen_CounterSink_Dishes_01', 14.35, 18.4, { block: true });
+  prop('Kitchen_CounterSink_Dishes_01', 14.35, 18.4);
   prop('Microwave_01', 13.35, 18.4, { y: topOf('Kitchen_Counter_01'), scale: .6 });
   prop('Toaster_01', 12.95, 18.4, { y: topOf('Kitchen_Counter_01'), scale: .6 });
   for (const [name, x] of [['Dishes_01', 14.45], ['Cake_01', 15], ['Coffee_Tray_01_Full', 15.55]]) prop(name, x, 21.5, { y: .68, scale: .65 });
   // Archive shelf and a utility cart beside the vault.
-  prop('Shelf_06', 25.6, 15.8, { rot: 3, scale: .8, block: true });
+  prop('Shelf_06', 25.6, 15.8, { rot: 3, scale: .8 });
   for (const y of [.25,.65,1]) prop('Folder_Holder_01', 25.6, 15.8, { y, scale: .7 });
-  prop('Cart_01', 21.6, 16.7, { block: true });
+  prop('Cart_01', 21.6, 16.7);
   prop('CardboardBox_01', 21.6, 16.7, { y: .48, scale: .6 });
   // Warm wall caps and door jambs add thickness to the cutaway architecture.
   for (const r of ROOMS) {
-    prop('Plant_04', r.x + .4, r.z + r.d - .5, { scale: .75, block: true });
+    prop('Plant_04', r.x + .4, r.z + r.d - .5, { scale: .75 });
     if (r.z === 0) {
       prop('Clock_01', r.x + r.w - .7, .19, { y: 1.35, scale: .7 });
       prop('Poster_01', r.x + .75, .18, { y: .9, scale: .7 });
@@ -150,7 +150,7 @@ export function buildCampus({ THREE, world, place, fit, mergeGeometries, std, W,
   };
   const box = (w, h, d, colour, x, y, z) => add(colour, new THREE.BoxGeometry(w, h, d), x, y, z);
   const prop = (name, x, z, size, rot = 0, y = 0) => {
-    const group = place(name, x, z, rot, { block: false, y, scale: fit(name, size) });
+    const group = place(name, x, z, rot, { y, scale: fit(name, size) });
     group.traverse(o => { o.userData.outside = true; });
   };
   // Pine trees frame the left, back and right sides; the entrance stays open.

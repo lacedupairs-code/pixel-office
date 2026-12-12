@@ -17,26 +17,29 @@ function texture(draw, size = 512) {
   map.anisotropy = 8; return map;
 }
 function noise(x,y) { return ((x*73856093 ^ y*19349663) >>> 0) % 997 / 997; }
-const grain = texture((g,s) => {
-  g.fillStyle='#bd8e61'; g.fillRect(0,0,s,s);
-  for(let i=0;i<450;i++) {
-    g.strokeStyle=`rgba(64,36,18,${.025+noise(i,2)*.095})`; g.lineWidth=.4+noise(i,3);
-    g.beginPath(); const y=noise(i,4)*s; g.moveTo(0,y);
-    g.bezierCurveTo(s*.25,y+noise(i,6)*6,s*.7,y-noise(i,7)*7,s,y+noise(i,8)*4); g.stroke();
-  }
-});
-const weave = texture((g,s) => {
-  g.fillStyle='#b8b8b8'; g.fillRect(0,0,s,s);
-  for(let y=0;y<s;y+=3) for(let x=0;x<s;x+=3) {
-    g.fillStyle=`rgba(${noise(x,y)>.5?'255,255,255':'0,0,0'},.13)`;g.fillRect(x,y,2,2);
-  }
-});
-weave.colorSpace = THREE.NoColorSpace; weave.repeat.set(3,3);
-const wood = new THREE.MeshStandardMaterial({map:grain,roughness:.48,metalness:.015,bumpMap:grain,bumpScale:.008});
-const walnut = wood.clone(); walnut.color.set('#94704e');
-const leather = new THREE.MeshPhysicalMaterial({color:'#98613e',roughness:.58,metalness:0,bumpMap:weave,bumpScale:.006,clearcoat:.12,clearcoatRoughness:.65});
-const textile = new THREE.MeshPhysicalMaterial({color:'#d59d52',roughness:.88,bumpMap:weave,bumpScale:.004,sheen:.4,sheenColor:new THREE.Color('#e6c6a1'),sheenRoughness:.9});
-const metal = new THREE.MeshStandardMaterial({color:'#444a51',roughness:.32,metalness:.65});
+let weave, wood, walnut, leather, textile, metal;
+function campusMaterials() {
+  const grain = texture((g,s) => {
+    g.fillStyle='#bd8e61'; g.fillRect(0,0,s,s);
+    for(let i=0;i<450;i++) {
+      g.strokeStyle=`rgba(64,36,18,${.025+noise(i,2)*.095})`; g.lineWidth=.4+noise(i,3);
+      g.beginPath(); const y=noise(i,4)*s; g.moveTo(0,y);
+      g.bezierCurveTo(s*.25,y+noise(i,6)*6,s*.7,y-noise(i,7)*7,s,y+noise(i,8)*4); g.stroke();
+    }
+  });
+  weave = texture((g,s) => {
+    g.fillStyle='#b8b8b8'; g.fillRect(0,0,s,s);
+    for(let y=0;y<s;y+=3) for(let x=0;x<s;x+=3) {
+      g.fillStyle=`rgba(${noise(x,y)>.5?'255,255,255':'0,0,0'},.13)`;g.fillRect(x,y,2,2);
+    }
+  });
+  weave.colorSpace = THREE.NoColorSpace; weave.repeat.set(3,3);
+  wood = new THREE.MeshStandardMaterial({map:grain,roughness:.48,metalness:.015,bumpMap:grain,bumpScale:.008});
+  walnut = wood.clone(); walnut.color.set('#94704e');
+  leather = new THREE.MeshPhysicalMaterial({color:'#98613e',roughness:.58,metalness:0,bumpMap:weave,bumpScale:.006,clearcoat:.12,clearcoatRoughness:.65});
+  textile = new THREE.MeshPhysicalMaterial({color:'#d59d52',roughness:.88,bumpMap:weave,bumpScale:.004,sheen:.4,sheenColor:new THREE.Color('#e6c6a1'),sheenRoughness:.9});
+  metal = new THREE.MeshStandardMaterial({color:'#444a51',roughness:.32,metalness:.65});
+}
 
 function rounded(parent, dimensions, position, material, radius=.03) {
   const mesh=new THREE.Mesh(new RoundedBoxGeometry(...dimensions,3,radius),material);
@@ -137,7 +140,8 @@ export function workstationTexture(seat) {
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;displays.set(seat,map);return map;
 }
 
-export function refineInterior({world,topOf,blocked,place,ROOMS,DESKS}) {
+export function refineInterior({world,topOf,place,ROOMS,DESKS}) {
+  campusMaterials();
   // Swap the stock reception desk for the curved one.
   for(const child of [...world.children]) {
     const name=child.userData.prop;
@@ -150,8 +154,7 @@ export function refineInterior({world,topOf,blocked,place,ROOMS,DESKS}) {
   rounded(world,[1.16,.065,.44],[14.5,.33,11.72],walnut,.035);
   for(const x of [14.03,14.97])for(const z of [11.58,11.86])rounded(world,[.055,.3,.055],[x,.16,z],metal,.012);
   for(let i=0;i<3;i++)rounded(world,[.21,.035,.27],[14.29,.38+i*.035,11.7],new THREE.MeshStandardMaterial({color:['#ad7951','#426579','#c1b793'][i],roughness:.8}),.006);
-  for(const x of [13,14,15])blocked[11][x]=true; // row 10 stays open: the sofa's own cells
-  for(const [x,z] of [[16.1,10.45],[9.4,12.5],[18.45,22.5]]) { lamp(world,x,z);blocked[Math.floor(z)][Math.floor(x)]=true; }
+  for(const [x,z] of [[16.1,10.45],[9.4,12.5],[18.45,22.5]]) { lamp(world,x,z); }
   // Wood desk tops and drawers soften the original flat atlas surfaces.
   for(const [x,z,model] of DESKS) {
     const y=topOf(model);
@@ -175,12 +178,11 @@ export function refineInterior({world,topOf,blocked,place,ROOMS,DESKS}) {
   const board=new THREE.Mesh(new THREE.PlaneGeometry(.88,.59),new THREE.MeshStandardMaterial({map:boardMap,roughness:.9}));
   board.position.set(1.5,.97,11.382);world.add(board);
   for(const x of [1.13,1.87])rounded(world,[.025,.85,.025],[x,.425,11.33],metal,.004);
-  blocked[11][1]=true;
-  refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS});
+  refineOtherRooms({world,topOf,place,ROOMS,DESKS});
 }
 
-function refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS}) {
-  const prop=(name,x,z,options={})=>place(name,x,z,options.rot||0,{block:false,...options});
+function refineOtherRooms({world,topOf,place,ROOMS,DESKS}) {
+  const prop=(name,x,z,options={})=>place(name,x,z,options.rot||0,options);
   const cream=new THREE.MeshStandardMaterial({color:'#d8d1c0',roughness:.76});
   const paper=new THREE.MeshStandardMaterial({color:'#efe9d9',roughness:.92});
   const brass=new THREE.MeshStandardMaterial({color:'#a78b58',metalness:.65,roughness:.4});
@@ -235,7 +237,7 @@ function refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS}) {
   // Studio: absorptive panels, equipment case and a sign.
   const felt=new THREE.MeshStandardMaterial({color:'#41454a',bumpMap:weave,bumpScale:.008,roughness:1});
   for(const x of [.4,9.55])for(let i=0;i<2;i++)rounded(world,[.44,.34,.06],[x,.45+i*.37,6.13],felt,.016);
-  rounded(world,[1.08,.39,.5],[8.9,.21,11.45],metal,.028);blocked[11][8]=true;
+  rounded(world,[1.08,.39,.5],[8.9,.21,11.45],metal,.028);
   for(const x of [8.5,9.3])rounded(world,[.065,.13,.025],[x,.29,11.71],brass,.008);
   frame(5.6,6.12,'ON SET','#8d706c',.65,.7);
   // Dispatch pad: painted safety markings and its sign on the back wall.
@@ -256,7 +258,7 @@ function refineOtherRooms({world,topOf,blocked,place,ROOMS,DESKS}) {
   for(const x of [12.5,13.2])rounded(world,[.58,.025,.43],[x,topOf('Kitchen_Counter_01')+.005,18.4],wood,.012);
   // Vault archive: steel lockboxes along the nook's east wall.
   for(const z of [13.4,14.4]){
-    rounded(world,[.48,.6,.5],[25.65,.31,z],metal,.025);blocked[Math.floor(z)][25]=true;
+    rounded(world,[.48,.6,.5],[25.65,.31,z],metal,.025);
     rounded(world,[.025,.19,.08],[25.4,.36,z],brass,.012);
     rounded(world,[.012,.065,.24],[25.4,.53,z],paper,.004);
   }
