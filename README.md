@@ -14,6 +14,12 @@ For a replacement `office3d/assets/skyline.glb`, keep the floor scale and pivot,
 
 Run `node --test tests/skyline.test.mjs` for the lighting and framing checks. Compare `/?demo=1&night=0&q=high` and `/?demo=1&night=1&q=low` at Overview and Desks. Check for shadows under chairs, legible faces, transparent panes and distinct window lights. The browser checks below can save captures to an existing `OFFICE_SCREENSHOT_DIR`.
 
+### Skyline crew
+
+Replace `office3d/assets/crew.glb` with a self-contained export and bump `?v=` in `office3d/crew.mjs`. Keep the 18 `Crew_` names, common rig and floor origin. The office and inspector use the same vertex colors (`COLOR_0`) and shared Blender materials, including `Crew textile`, `Crew skin`, `Crew hair`, `Crew metal` and `Crew eye`. Portraits use fixed lighting and frame the posed hair or hat.
+
+Run `node --test tests/crew.test.mjs` and the browser checks below. Select Hermes in `/?demo=1` to compare the close-up with the portrait. Use `/?demo=1&crew=legacy` to check the licensed character fallback without changing the office.
+
 ### Original campus
 
 The detailed interior adds workstation lamps and stationery, library books, lounge seating, reception accessories, a kitchenette, archive shelves and a cart. Room signs follow the 3D camera. Use **Overview** for the complete floor, **Desks** for the build workstations, or **Lounge** for the four agent desks. Selection follows and zooms in on a worker. Daylight is the default; the existing Night and quality controls remain available.

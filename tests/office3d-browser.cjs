@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const base = process.env.OFFICE_TEST_URL || 'http://localhost:7012';
 const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
 const crewPath = '/office/assets/crew.glb';
+const isCrewUrl = url => url.pathname === crewPath;
 const skylinePath = '/office/assets/skyline.glb';
 const stockPeople = path => path.startsWith('/synty/characters/');
 
@@ -24,6 +25,9 @@ async function checkCrew(page) {
       variants[0]?.traverseVisible(node => selected.add(node));
       if (character !== 'Crew_' + look || variants.length !== 1 || variants[0].name !== character ||
           !meshes.length || meshes.some(m => !selected.has(m) || !m.isSkinnedMesh)) problems.push(character + ' variant');
+      if (meshes.some(m => !m.geometry.hasAttribute('color') || !m.material.vertexColors ||
+          !m.material.isMeshStandardMaterial || m.material.color.getHex() !== 0xffffff || !m.material.toneMapped ||
+          !m.castShadow || !m.receiveShadow)) problems.push(character + ' shading');
       const hip = model.getObjectByName('Pelvis');
       if (!hip || pelvises.has(hip)) problems.push(character + ' shared bones');
       pelvises.add(hip);
@@ -42,9 +46,10 @@ async function checkCrew(page) {
     const page = await browser.newPage({ viewport: { width: 1800, height: 1120 } });
     const errors = [], requests = [];
     page.on('request', request => requests.push(new URL(request.url()).pathname));
-    let servedSkyline = false, skylineVersion;
+    let servedSkyline = false, skylineVersion, crewVersion;
     page.on('response', response => {
       const url = new URL(response.url());
+      if (isCrewUrl(url)) crewVersion = url.searchParams.get('v');
       if (url.pathname === skylinePath) {
         skylineVersion = url.searchParams.get('v');
         servedSkyline = response.ok() && !response.headers()['content-type']?.includes('text/html');
@@ -76,6 +81,7 @@ async function checkCrew(page) {
             !ao.camera.layers.test(pane.layers) && pane.material.envMap === scene.environment);
       }), 'Glass reflects the room and stays out of the contact shadow pass');
       assert(requests.includes(crewPath));
+      assert(crewVersion, 'Request the revised crew export with its own cache key');
       assert(!requests.some(stockPeople), 'Custom cast must skip FBX people');
       await checkCrew(page);
       // Check deformed vertices after the initial blend, not bind-pose geometry bounds.
@@ -124,6 +130,31 @@ async function checkCrew(page) {
     } else await page.evaluate(() => __office.select(__office.CAST.hermes));
     await page.locator('.av img').waitFor();
     assert((await page.locator('.av img').getAttribute('src')).startsWith('data:image/png'));
+    if (skyline) {
+      const portrait = await page.locator('.av img').evaluate(async img => {
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        let top = canvas.height, colored = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] < 128) continue;
+          top = Math.min(top, Math.floor(i / 4 / canvas.width));
+          const [r, g, b] = data.subarray(i, i + 3);
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 15) colored++;
+        }
+        return { top: top / canvas.height, color: colored / (canvas.width * canvas.height) };
+      });
+      assert(portrait.top > 0 && portrait.top < .25, 'Hermes has headroom in the inspector');
+      assert(portrait.color > .05, 'The portrait contains visible color');
+      if (captureDir) {
+        await page.waitForFunction(() => __office.camera.position.distanceTo(__office.controls.target) < 6.1);
+        await page.screenshot({path:`${captureDir}/skyline-hermes.png`});
+      }
+    }
     await page.locator('#fit').click();
     await page.waitForTimeout(1500);
     await page.locator('[data-f="Agents"]').focus();
@@ -277,7 +308,7 @@ async function checkCrew(page) {
     const layout = () => page.evaluate(() => JSON.stringify([__office.SEATS, __office.blocked]));
     const initialLayout = await layout();
     if (skyline) {
-      await page.route('**' + crewPath, route => route.fulfill({status:404, body:''}));
+      await page.route(isCrewUrl, route => route.fulfill({status:404, body:''}));
       for (const override of ['&crew=legacy', '']) {
         requests.length = 0;
         await page.goto(`${base}/?demo=1&q=low${override}`);
@@ -288,7 +319,7 @@ async function checkCrew(page) {
           __office.agents.every(a => a.body.character.startsWith('SK_Chr_') && Object.keys(a.body.actions).length === 9)));
         assert.equal(await layout(), initialLayout);
       }
-      await page.unroute('**' + crewPath);
+      await page.unroute(isCrewUrl);
     }
     requests.length = 0;
     await page.goto(`${base}/?demo=1&campus=1&q=low&baked=0`);

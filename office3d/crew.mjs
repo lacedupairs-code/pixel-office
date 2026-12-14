@@ -2,8 +2,11 @@ import { Box3, LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
+// Bump once per embedded crew export, independently of the office model.
+const url = '/office/assets/crew.glb?v=20261214';
+
 export async function readCrew() {
-  const response = await fetch('/office/assets/crew.glb', { mode: 'same-origin', redirect: 'error' });
+  const response = await fetch(url, { mode: 'same-origin', redirect: 'error' });
   if (!response.ok) throw new Error(`Crew download failed (${response.status})`);
   return parseCrew(await response.arrayBuffer());
 }
@@ -103,6 +106,8 @@ export function prepareCrew(root, looks, boneNames) {
     const parent = parents.get(variant);
     parent.add(variant);
     try {
+      // Keep GLTFLoader's COLOR_0 attributes and shared PBR materials intact
+      // for both the office and the inspector. Only the rig needs its own state.
       const model = clone(root);
       // SkeletonUtils creates a skeleton per primitive. A single glTF skin
       // shares its inverse-bind array, so it only needs one GPU bone texture.

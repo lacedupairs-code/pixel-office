@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { parseCrew, prepareCrew, disposeCrew } from '../office3d/crew.mjs';
+import { readCrew, parseCrew, prepareCrew, disposeCrew } from '../office3d/crew.mjs';
 
 const looks = ['jarvis', 'build', 'lead', 'part1', 'part2', 'part3', 'guard', 'photo', 'shipper',
   'courier', 'janitor', 'hermes', 'openclaw', 'cortex', 'zero', 'chief', 'scout', 'ollama'];
@@ -14,6 +14,43 @@ function meshes(root) {
   root.traverseVisible(node => { if (node.isMesh) result.push(node); });
   return result;
 }
+
+test('crew downloads reuse a versioned same-origin URL and report HTTP failures', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 404 }));
+  await assert.rejects(readCrew(), /Crew download failed \(404\)/);
+  await assert.rejects(readCrew(), /Crew download failed \(404\)/);
+  const [first, second] = fetch.mock.calls;
+  const [url, options] = first.arguments;
+  assert.match(url, /^\/office\/assets\/crew\.glb\?v=[\w.-]+$/);
+  assert.deepEqual(options, { mode: 'same-origin', redirect: 'error' });
+  assert.deepEqual(second.arguments, first.arguments);
+});
+
+test('office and portrait clones retain the exported colors and shared surface materials', async () => {
+  const root = await parseCrew(data);
+  const originals = meshes(root);
+  const materials = new Map(originals.map(({ material }) => [material.name, material]));
+  const names = new Set(['Crew textile', 'Crew skin', 'Crew hair', 'Crew metal', 'Crew eye']);
+  const colors = new Map(originals.map(({ geometry }) => [geometry, geometry.getAttribute('color')]));
+  const cloneLook = prepareCrew(root, looks, joints);
+  for (const look of looks) {
+    const model = cloneLook('Crew_' + look);
+    const parts = meshes(model);
+    assert.deepEqual(new Set(parts.map(part => part.material.name)), names, look);
+    for (const { geometry, material } of parts) {
+      assert.equal(material, materials.get(material.name), look);
+      assert.ok(material.isMeshStandardMaterial && material.vertexColors, look);
+      assert.equal(material.color.getHex(), 0xffffff, 'Keep the vertex palette untinted');
+      const color = geometry.getAttribute('color');
+      assert.ok(color, look + ' ' + material.name);
+      assert.equal(color, colors.get(geometry), look);
+      assert.equal(color.count, geometry.getAttribute('position').count, look);
+    }
+    disposeCrew(model);
+  }
+  assert.ok(materials.get('Crew metal').metalness > materials.get('Crew skin').metalness);
+  assert.ok(materials.get('Crew eye').roughness < materials.get('Crew textile').roughness);
+});
 
 test('the real crew export clones one look with independent bones and shared mesh resources', async () => {
   const root = await parseCrew(data);
