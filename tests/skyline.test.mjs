@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Matrix4, PerspectiveCamera, Vector3 } from 'three';
-import { loadSkyline, prepareSkyline, skylineOverview } from '../office3d/skyline.mjs';
+import { Box3, DirectionalLight, HemisphereLight, Layers, Matrix4, MeshStandardMaterial,
+  PerspectiveCamera, RectAreaLight, Scene, Texture, Vector3 } from 'three';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { configureSkylineLighting, lightSkyline, loadSkyline, prepareSkyline, skylineOverview } from '../office3d/skyline.mjs';
+import { computeSkyLighting } from '../office3d/office-features.mjs';
 import { LAYOUT, SEATS, WORKSTATIONS, DOORS, ENTRANCE, blocked, canStep } from '../office3d/campus-layout.mjs';
 
 test('campus-8 seats and collision cells are registered without rendering furniture', () => {
@@ -51,7 +54,7 @@ function metadata(nodes) {
 }
 function meshInfo(name, material, min, max) {
   return {
-    isMesh: true, name, material, matrixWorld: new Matrix4(),
+    isMesh: true, name, material, matrixWorld: new Matrix4(), layers: new Layers(),
     geometry: { attributes: { position: { count: 3 } }, boundingBox: new Box3(new Vector3(...min), new Vector3(...max)) },
   };
 }
@@ -83,6 +86,88 @@ test('city bounds cannot validate a misplaced office, mixed glass and city child
   floor.geometry.boundingBox.max.x = NaN;
   assert.throws(() => prepareSkyline(scene), /bounds/);
   assert.throws(() => prepareSkyline(metadata([{ isCamera: true }])), /static/);
+});
+
+function lighting() {
+  const scene = new Scene(), camera = new PerspectiveCamera(), sun = new DirectionalLight();
+  scene.environment = new Texture();
+  sun.target.position.set(13, 0, 12);
+  sun.target.updateMatrixWorld();
+  const lights = { scene, camera, sun, hemi: new HemisphereLight(), renderer: {}, bloom: {},
+    gtao: new GTAOPass(scene, camera, 1, 1), bounceLights: [new RectAreaLight()], skylineLights: [] };
+  configureSkylineLighting(lights);
+  return lights;
+}
+
+test('glass and City children are visible through the main camera but excluded from contact shadows', () => {
+  const { camera, gtao } = lighting();
+  const city = { name: 'CityEast' };
+  const tower = meshInfo('Tower', {}, [32, -80, 5], [35, 12, 20]);
+  tower.parent = city;
+  const pane = meshInfo('Wall', new MeshStandardMaterial({ name: 'Crystal' }), [0, 0, 0], [26, 3, .1]);
+  const wood = new MeshStandardMaterial({ name: 'American walnut', map: new Texture(), normalMap: new Texture() });
+  const floor = meshInfo('Floor', wood, [0, -.2, 0], [26, 0, 24]);
+  prepareSkyline(metadata([city, tower, pane, floor]));
+  for (const node of [tower, pane, floor]) {
+    assert(camera.layers.test(node.layers));
+    assert.equal(gtao.camera.layers.test(node.layers), node === floor);
+    assert.equal(node.castShadow, node === floor);
+  }
+  assert(wood.map.anisotropy > 1 && wood.map.anisotropy === wood.normalMap.anisotropy);
+});
+
+test('AUTO SKY interpolates the same fixtures without tint drift or dimming the whole room at night', () => {
+  const lights = lighting();
+  const material = name => new MeshStandardMaterial({ name, emissive: '#ffc980' });
+  const glass = material('Crystal'), cove = material('Cove'), beacon = material('BeaconGold'), opal = material('Opal');
+  const warm = cove.emissive.clone();
+  opal.emissiveIntensity = 3;
+  const window = material('Night2'), interior = material('Night2');
+  const skyline = prepareSkyline(metadata([
+    meshInfo('CityNorth', [window, window], [40, -50, 0], [50, 10, 16]),
+    meshInfo('Floor', {}, [0, -.2, 0], [26, 0, 24]),
+    meshInfo('Office', [glass, cove, cove, beacon, interior, opal], [1, 0, 1], [25, 3, 23]),
+  ]));
+  assert.equal(skyline.coves.size, 1);
+  assert(cove.emissive.equals(warm) && cove.color.r < warm.r);
+  assert(opal.emissiveIntensity > 0 && opal.emissiveIntensity < 3);
+  assert.equal(skyline.cityWindows.size, 1);
+  const sample = (night, sky) => {
+    lightSkyline(skyline, lights, night, sky);
+    assert.equal(glass.envMap, lights.scene.environment);
+    assert(glass.envMapIntensity > lights.scene.environmentIntensity);
+    assert(lights.bloom.threshold > 1 && lights.bloom.strength < .15);
+    return { key: lights.sun.intensity, panel: lights.bounceLights[0].intensity, haze: skyline.hazeDepth,
+      exposure: lights.renderer.toneMappingExposure, cove: cove.emissiveIntensity, window: window.emissiveIntensity,
+      tint: window.emissive.toArray(), base: window.color.toArray() };
+  };
+  const day = sample(false);
+  const sky = computeSkyLighting(new Date(2026, 11, 14, 18, 30));
+  const dusk = sample(false, sky);
+  assert.deepEqual(lights.sun.position.toArray(), sky.sunPos);
+  assert.deepEqual(sample(true, sky), dusk);
+  const night = sample(true);
+  for (const key of ['cove', 'window', 'panel']) assert(day[key] < dusk[key] && dusk[key] < night[key]);
+  assert(night.key < dusk.key && dusk.key < day.key && night.haze < day.haze);
+  assert(night.exposure >= day.exposure && lights.hemi.intensity > .5);
+  assert(cove.emissive.r > cove.emissive.b && night.cove < beacon.emissiveIntensity);
+  assert.equal(interior.emissiveIntensity, 1);
+  assert.deepEqual(sample(false), day);
+});
+
+test('the tighter shadow map covers the full floor and bridge throughout the solar arc', () => {
+  const { sun } = lighting();
+  for (let minute = 0; minute < 1440; minute += 15) {
+    sun.position.fromArray(computeSkyLighting(new Date(2026, 11, 14, 0, minute)).sunPos);
+    sun.updateMatrixWorld();
+    sun.shadow.updateMatrices(sun);
+    for (const [x, z] of [[0, 0], [26, 0], [26, 24], [0, 24], [29.3, 21.5]]) {
+      for (const y of [0, 5.6]) {
+        const p = new Vector3(x, y, z).project(sun.shadow.camera);
+        assert(p.toArray().every(v => Math.abs(v) < 1), `shadow clipping at minute ${minute}`);
+      }
+    }
+  }
 });
 
 test('desktop and phone overview project the full floor and entry bridge inside the frame', () => {
