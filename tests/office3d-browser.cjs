@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const base = process.env.OFFICE_TEST_URL || 'http://localhost:7012';
 const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
 const crewPath = '/office/assets/crew.glb';
+const skylinePath = '/office/assets/skyline.glb';
 const stockPeople = path => path.startsWith('/synty/characters/');
 
 async function checkCrew(page) {
@@ -41,9 +42,13 @@ async function checkCrew(page) {
     const page = await browser.newPage({ viewport: { width: 1800, height: 1120 } });
     const errors = [], requests = [];
     page.on('request', request => requests.push(new URL(request.url()).pathname));
-    let servedSkyline = false;
+    let servedSkyline = false, skylineVersion;
     page.on('response', response => {
-      if (response.url().endsWith('/office/assets/skyline.glb') && response.ok() && !response.headers()['content-type']?.includes('text/html')) servedSkyline = true;
+      const url = new URL(response.url());
+      if (url.pathname === skylinePath) {
+        skylineVersion = url.searchParams.get('v');
+        servedSkyline = response.ok() && !response.headers()['content-type']?.includes('text/html');
+      }
     });
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', message => {
@@ -56,10 +61,20 @@ async function checkCrew(page) {
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => __office.ROOMS.length), 8);
     assert(await page.evaluate(() => __office.agents.every(a => !a.body.robot && a.body.character && Object.keys(a.body.actions).length >= 8)));
-    assert(requests.includes('/office/assets/skyline.glb'));
+    assert(requests.includes(skylinePath));
+    assert(skylineVersion, 'Request the revised Skyline export with its own cache key');
     const skyline = await page.evaluate(() => !!__office.skyline);
     assert.equal(skyline, servedSkyline, 'A served GLB must validate and become the active office');
     if (skyline) {
+      assert(await page.evaluate(() => {
+        const { camera, composer, scene, skyline } = __office;
+        const ao = composer.passes.find(pass => pass.gtaoMaterial);
+        const panes = [];
+        skyline.root.traverse(o => { if (skyline.glass.has(o.material)) panes.push(o); });
+        return composer.passes.length === 5 && composer.passes.at(-1).isOutputPass &&
+          ao.enabled && panes.length && panes.every(pane => camera.layers.test(pane.layers) &&
+            !ao.camera.layers.test(pane.layers) && pane.material.envMap === scene.environment);
+      }), 'Glass reflects the room and stays out of the contact shadow pass');
       assert(requests.includes(crewPath));
       assert(!requests.some(stockPeople), 'Custom cast must skip FBX people');
       await checkCrew(page);
@@ -123,6 +138,10 @@ async function checkCrew(page) {
     await page.locator('#night').click();
     assert.equal(await page.getByRole('switch',{name:'Night mode'}).getAttribute('aria-checked'),'true');
     assert.equal(await page.locator('html').getAttribute('data-appearance'),'dark');
+    if (skyline && captureDir) {
+      await page.waitForFunction(() => __office.camera.position.distanceTo(__office.controls.target) < 13.1);
+      await page.screenshot({path:`${captureDir}/skyline-lounge-night.png`});
+    }
     await page.locator('#night').focus(); await page.keyboard.press('Space');
     assert.equal(await page.locator('#night').getAttribute('aria-checked'),'false','Keyboard switches back to day');
     assert.equal(await page.locator('html').getAttribute('data-appearance'),'light');
@@ -135,6 +154,11 @@ async function checkCrew(page) {
     const wasHigh = await page.locator('#quality').getAttribute('aria-pressed');
     await page.locator('#quality').focus(); await page.keyboard.press('Space');
     assert.equal(await page.locator('#quality').getAttribute('aria-pressed'), String(wasHigh !== 'true'));
+    if (skyline) assert(await page.evaluate(() => {
+      const { composer, scene } = __office;
+      return composer.passes.filter(p => p.enabled).length === 2 &&
+        !scene.children.some(o => o.isRectAreaLight && o.visible);
+    }), 'Low quality keeps only the scene and output passes and hides area lights');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#fit').click();
     assert(await page.locator('#zoomIn').isVisible());
@@ -269,15 +293,15 @@ async function checkCrew(page) {
     requests.length = 0;
     await page.goto(`${base}/?demo=1&campus=1&q=low&baked=0`);
     await page.waitForFunction(() => !!window.__office, null, {timeout:120000});
-    assert(!requests.includes('/office/assets/skyline.glb'));
+    assert(!requests.includes(skylinePath));
     assert(!requests.includes(crewPath));
     assert(await page.evaluate(() => __office.CAST.hermes.body.character.startsWith('SK_Chr_')));
     assert(await page.evaluate(() => !__office.skyline && !!__office.MODELS.Desk_04 && !!__office.rocket.group.parent));
     assert.equal(await layout(), initialLayout);
-    await page.route('**/office/assets/skyline.glb', route => route.fulfill({status:404, body:''}));
+    await page.route(url => url.pathname === skylinePath, route => route.fulfill({status:404, body:''}));
     await page.goto(`${base}/?demo=1&q=low&baked=0`);
     await page.waitForFunction(() => !!window.__office, null, {timeout:120000});
-    assert(requests.includes('/office/assets/skyline.glb'));
+    assert(requests.includes(skylinePath));
     assert(await page.evaluate(() => !__office.skyline && !!__office.MODELS.Desk_04 && !!__office.CAST.hermes.body.character));
     assert.equal(await layout(), initialLayout);
     assert.deepEqual(errors, []);

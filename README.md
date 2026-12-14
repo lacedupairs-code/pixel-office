@@ -2,7 +2,19 @@
 
 ## Detailed 3D office
 
-The main office is an eight-room campus (a spine hallway between two four-room wings, with outdoor grounds) driven by the live HQ/Jarvis/LacedupBot feed. Workers are animated POLYGON human characters, including new agents and bots. Hermes wears blue, OpenClaw orange, Cortex purple, and Agent Zero charcoal; Jarvis is a human receptionist. The Inspector renders a portrait from the selected worker's model.
+The main view loads Skyline, a high-rise office with an animated Blender crew driven by the live HQ/Jarvis/LacedupBot feed. Skyline and the original eight-room campus share the `campus-8` seats, paths and controls. Open `/?campus=1` for the original campus, which also loads if Skyline is unavailable. Only the original campus uses baked lighting.
+
+### Skyline lighting
+
+Day uses a neutral side light, cool sky fill and warm reflected light. Night brings up the desk and room lights, window colors and architectural strips while reducing visibility in the distant city. **AUTO SKY** follows local time. It defaults off and choosing Day or Night turns it off.
+
+Both quality levels use one directional shadow map and four local point lights. High adds three area lights, contact shadows, subtle bloom and SMAA. The contact shadow camera excludes glass and the city on layer 1. The composer works in linear HDR until the final OutputPass applies ACES and converts to sRGB. Glass reflects the existing filtered room environment without a refraction render.
+
+For a replacement `office3d/assets/skyline.glb`, keep the floor scale and pivot, embed textures, and bump the stable `?v=` value in `office3d/skyline.mjs`. Express serves `/office` with revalidation. The version gives a changed binary a fresh cache key. Use `City`-prefixed towers with `Night0` through `Night3` windows, `Crystal` for panes, `BeaconIce` and `BeaconGold` for accents, and `Cove` for warm strips. Older exports without strips still load.
+
+Run `node --test tests/skyline.test.mjs` for the lighting and framing checks. Compare `/?demo=1&night=0&q=high` and `/?demo=1&night=1&q=low` at Overview and Desks. Check for shadows under chairs, legible faces, transparent panes and distinct window lights. The browser checks below can save captures to an existing `OFFICE_SCREENSHOT_DIR`.
+
+### Original campus
 
 The detailed interior adds workstation lamps and stationery, library books, lounge seating, reception accessories, a kitchenette, archive shelves and a cart. Room signs follow the 3D camera. Use **Overview** for the complete floor, **Desks** for the build workstations, or **Lounge** for the four agent desks. Selection follows and zooms in on a worker. Daylight is the default; the existing Night and quality controls remain available.
 
@@ -12,7 +24,7 @@ The left wing holds the Boardroom, Executive office, Studio, and Server & Arcade
 
 Synty assets stay in the ignored `private-assets/synty/{fbx,characters,textures}` directories, or the directory configured with `SYNTY_DIR`. They are licensed to the owner and must not be committed. The classic 2D office and its layout editor remain accessible at `/classic/`.
 
-To verify the 3D scene, start the app with its private assets, then run `npm run test:office`. Set `OFFICE_TEST_URL` if it is not at `http://localhost:7012`, and `OFFICE_TEST_BROWSER` to choose a Playwright browser channel (default: `msedge`). Checks cover human rigs, portraits, all twelve rooms, filters, camera controls, mobile overflow, and fixture-based live unknown-agent/bot routing. They do not create real agent jobs.
+To verify the 3D scene, start the app with its private assets, then run `npm run test:office`. Set `OFFICE_TEST_URL` if it is not at `http://localhost:7012`, and `OFFICE_TEST_BROWSER` to choose a Playwright browser channel (default: `msedge`). Checks cover human rigs, portraits, all eight rooms, lighting, filters, camera controls, mobile overflow, and fixture-based live unknown-agent/bot routing. They do not create real agent jobs.
 
 Pixel Office is a standalone web app that visualizes OpenClaw agents as animated pixel-art coworkers in a virtual office.
 

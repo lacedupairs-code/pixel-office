@@ -239,7 +239,7 @@ import { blockedWorkers } from "./blocked-work.mjs";
 import { newestConversations, conversationLink, conversationModel } from "./conversations.mjs";
 import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, assignLounge, isDownState } from "./office-features.mjs";
 import { W, D, LAYOUT, HALL, ROOMS as CAMPUS_ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } from "./campus-layout.mjs";
-import { loadSkyline, skylineOverview } from "./skyline.mjs";
+import { configureSkylineLighting, lightSkyline, loadSkyline, skylineOverview } from "./skyline.mjs";
 import { readCrew, prepareCrew, disposeCrew } from "./crew.mjs";
 import * as THREE from "three";
 import { DETAIL_PROPS, furnishInterior, buildCampus, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
@@ -351,7 +351,14 @@ function applyQuality() {
   smaa.enabled = HIGH;
   if (securityViews) securityViews.enabled = HIGH;
   // Zero-intensity area lights still cost shader work. Keep the four local lights on low.
-  if (skyline) for (const light of bounceLights) light.visible = HIGH;
+  if (skyline) {
+    for (const light of bounceLights) light.visible = HIGH;
+    sun.shadow.bias = HIGH ? -.00016 : -.00029;
+    sun.shadow.normalBias = HIGH ? .012 : .021;
+    sun.shadow.radius = HIGH ? 1.8 : 1.2;
+  } else {
+    for (const light of bounceLights) light.intensity = HIGH ? (night ? .18 : .65) : 0;
+  }
   const shadowType = skyline ? THREE.PCFShadowMap : HIGH ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
   if (renderer.shadowMap.type !== shadowType) {
     renderer.shadowMap.type = shadowType;
@@ -361,7 +368,6 @@ function applyQuality() {
       for (const material of (Array.isArray(object.material) ? object.material : [object.material])) material.needsUpdate=true;
     });
   }
-  for (const light of bounceLights) light.intensity = HIGH ? (night ? .18 : .65) : 0;
   const ratio = Math.min(devicePixelRatio, HIGH ? (skyline ? 1.5 : 2) : 1.25);
   renderer.setPixelRatio(ratio);
   composer.setPixelRatio(ratio);
@@ -395,10 +401,10 @@ const roomLights = [];
 const skylineLights = [];
 function addSkylineLights() {
   for (const [x, y, z, color, day, night] of [
-    [3, 2.2, 1.85, "#78baff", 6, 9],       // server racks
-    [3.4, 2.25, 8.1, "#ffbf88", 5.5, 8.5], // sound studio
-    [15.5, 1.95, 15, "#53e4ff", 5, 6.5],   // hologram table
-    [22.6, 2.1, 19.5, "#ffd09a", 5, 7.5],  // HQ reception
+    [3, 2.8, 1.85, "#a8ceff", 2.2, 5],      // server racks
+    [3.4, 2.7, 8.1, "#ffd2a1", 3, 6.5],     // sound studio
+    [15.5, 2.4, 15, "#8cdbff", 2, 4.2],     // hologram table
+    [22.6, 2.8, 19.5, "#ffdbaf", 2.5, 5.5], // HQ reception
   ]) {
     const light = new THREE.PointLight(color, day, 4.8, 2);
     light.position.set(x, y, z);
@@ -1078,12 +1084,17 @@ let flashAt = -9;
 // =============================================================================================
 // Day and night
 // =============================================================================================
-function setNight(v) {
+function setNight(v, sky) {
   night = v;
   const toggle = document.getElementById("night");
   toggle.dataset.dark = String(night); toggle.setAttribute('aria-checked', String(night));
   toggle.title = night ? 'Switch to day mode' : 'Switch to night mode';
   document.documentElement.dataset.appearance = night ? 'dark' : 'light';
+  if (CAST.jarvis && CAST.jarvis.pl) CAST.jarvis.pl.intensity = night ? 1.6 : 0.4;
+  if (skyline) {
+    lightSkyline(skyline, { scene, renderer, sun, hemi, bloom, bounceLights, skylineLights }, night, sky);
+    return;
+  }
   hemi.intensity = night ? 0.24 : 0.9; hemi.color.set(night ? "#8792b7" : "#f4e6d6");
   sun.intensity = night ? 0.3 : 2.65; sun.color.set(night ? "#a4b5d5" : "#fff0d3");
   for (const light of bounceLights) light.intensity = HIGH ? (night ? .18 : .65) : 0;
@@ -1092,29 +1103,9 @@ function setNight(v) {
   scene.fog = new THREE.Fog(night ? "#05060f" : "#887661", 90, 180);
   // only real light sources glow: by day the threshold sits above sunlit white floors
   bloom.strength = night ? 0.45 : 0.16; bloom.threshold = night ? 1.1 : 1.8; bloom.radius = .35;
-  if (CAST.jarvis && CAST.jarvis.pl) CAST.jarvis.pl.intensity = night ? 1.6 : 0.4;
   for (const w of windows) { w.material.emissive.set(night ? "#252b35" : "#c5ceca"); w.material.emissiveIntensity = night ? 0.06 : 0.12; }
   for (const l of roomLights) l.light.intensity = night || l.always ? l.base : 0;
-  if (skyline) lightSkyline(night ? 1 : 0);
-  else bakedTime(night);
-}
-// Keep the oak warm under the sun and a cool fill in the shadows. AUTO SKY
-// supplies the same continuous daylight mix as the campus lights.
-function lightSkyline(lamp) {
-  hemi.intensity = .78 - .2 * lamp;
-  sun.intensity = sun.intensity * .85 + .48 * lamp;
-  scene.environmentIntensity = .32 - .1 * lamp;
-  scene.background = new THREE.Color("#829bb8").lerp(new THREE.Color("#10192f"), lamp);
-  scene.fog.color.copy(scene.background);
-  bloom.strength = THREE.MathUtils.lerp(.07, .12, lamp);
-  bloom.threshold = 1.35 - .25 * lamp;
-  for (const m of skyline.beacons) m.emissiveIntensity = 2.15 + .45 * lamp;
-  for (const { light, day, night } of skylineLights) light.intensity = THREE.MathUtils.lerp(day, night, lamp);
-  for (const [m, { base, emission, dusk }] of skyline.cityWindows) {
-    m.color.copy(base).multiplyScalar(.5 + .5 * lamp);
-    m.emissive.copy(emission).lerp(dusk, .3 * lamp);
-    m.emissiveIntensity = .15 + .85 * lamp;
-  }
+  bakedTime(night);
 }
 function addRoomLights() {
   for (const r of ROOMS) {
@@ -1201,14 +1192,14 @@ let autoSky = !q.has("night") && (() => { try { return localStorage.getItem('pix
 let skyTimer, manualNight = night;
 function applySky() {
   const sky = computeSkyLighting(new Date()), lamp = sky.lampIntensity;
-  setNight(sky.isNight); // appearance, windows, glow and baked maps; the lights are then refined
+  setNight(sky.isNight, sky);
+  if (skyline) return;
   sun.position.set(...sky.sunPos); sun.color.set(sky.sunColor); sun.intensity = sky.sunIntensity;
   hemi.color.set(sky.hemiSky); hemi.groundColor.set(sky.hemiGround); hemi.intensity = sky.hemiIntensity;
   scene.background = new THREE.Color(sky.skyBg); scene.fog = new THREE.Fog(sky.skyBg, 90, 180);
   scene.environmentIntensity = 0.45 - 0.37 * lamp;
   for (const l of roomLights) l.light.intensity = l.always ? l.base : l.base * lamp;
   for (const light of bounceLights) light.intensity = HIGH ? 0.65 - 0.47 * lamp : 0;
-  if (skyline) lightSkyline(lamp);
 }
 function setAutoSky(on) {
   autoSky = on; clearInterval(skyTimer);
@@ -1948,8 +1939,10 @@ function frame() {
   tick(dt); animateScene(dt); updateCamera(dt);
   if (skyline) {
     // Portrait framing moves the eye much farther back. Haze starts beyond the office.
-    scene.fog.near = camera.position.distanceTo(controls.target) + 22;
-    scene.fog.far = scene.fog.near + 110;
+    scene.fog.near = camera.position.distanceTo(controls.target) + 19;
+    scene.fog.far = scene.fog.near + skyline.hazeDepth;
+    sun.shadow.needsUpdate = true;
+    if (gtao.enabled) gtao.camera.copy(camera, false).layers.set(0);
   } else updateLabels();
   securityViews?.update(now,camera);
   composer.render();
@@ -1979,8 +1972,7 @@ function frame() {
     document.documentElement.classList.add("skyline");
     agentPicker.hidden = false;
     document.querySelector(".tools").prepend(document.getElementById("mode"));
-    gtao.blendIntensity = .8;
-    sun.shadow.radius = 1.6;
+    configureSkylineLighting({ scene, camera, gtao, sun, bounceLights });
   } else {
     await document.fonts.ready;
     buildShell(); furnish();
