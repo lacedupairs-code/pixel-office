@@ -1288,7 +1288,10 @@ function portraitFor(a) {
   if (portraits.has(a.look)) return portraits.get(a.look);
   const pr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   pr.setSize(128,128); pr.setPixelRatio(1); pr.outputColorSpace = THREE.SRGBColorSpace;
-  const ps = new THREE.Scene(); ps.environment = scene.environment;
+  // The office environment texture belongs to a different WebGL context.
+  // Use the portrait lights at fixed exposure so cached faces don't depend on the time of day.
+  const ps = new THREE.Scene();
+  if (MODELS.crew) pr.toneMapping = renderer.toneMapping;
   ps.add(new THREE.HemisphereLight('#ffffff','#a08568',2));
   const key = new THREE.DirectionalLight('#fff1d9',3); key.position.set(-2,3,4); ps.add(key);
   const body = makeBody(a.look); ps.add(body.model);
