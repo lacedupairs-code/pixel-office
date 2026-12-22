@@ -3,171 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent Office</title>
+<title>Pixel Office</title>
 <base href="/office/">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="theme-switch.css">
-<style>
-:root{--bg:#0b0a12;--panel:#14111d;--panel2:#1c1828;--line:#2a2440;--text:#f1edf9;--mute:#a49cb8;--dim:#6e6683;--hq:#ff8a3d;--jarvis:#38e1ff;--bot:#ff6fb1;--agents:#a78bfa;--ok:#4ade80;--warn:#fbbf24}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
-.app{display:grid;grid-template-rows:auto 1fr;height:100%}
-header{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:2px solid #000;background:linear-gradient(#1a1525,#110e19);flex-wrap:wrap}
-.logo{font-family:"Press Start 2P",monospace;font-size:20px;white-space:nowrap}
-.logo .a{background:linear-gradient(#ffe36b,#ff8a3d 60%,#ff4f6d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(2px 2px 0 #000)}
-.logo .b{color:#fff;filter:drop-shadow(2px 2px 0 #3a6bff)}
-.sub{font-family:Silkscreen,monospace;font-size:11px;color:#9df27a;margin-top:4px}
-.stats{display:flex;gap:6px}
-.stat{font-family:Silkscreen,monospace;font-size:11px;padding:5px 9px;border-radius:6px;background:#000;color:var(--mute)}
-.stat b{font-size:13px;margin-left:4px}
-.chips{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
-.chip{font-family:Silkscreen,monospace;font-size:11px;padding:5px 10px;border:2px solid #000;border-radius:6px;background:var(--panel2);color:var(--mute);cursor:pointer;box-shadow:0 2px 0 #000;user-select:none}
-.chip:focus-visible,.tool:focus-visible{outline:3px solid var(--text);outline-offset:3px}
-.chip{min-height:36px}
-.chip.on{color:#111;background:#ffe36b}
-.chip .d{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
-main{display:grid;grid-template-columns:1fr 330px;min-height:0}
-.stage{position:relative;min-width:0;min-height:0;overflow:hidden;background:#05050a}
-#view{position:absolute;inset:0}
-#view canvas{display:block;cursor:grab}
-#view canvas:active{cursor:grabbing}
-#view canvas:focus-visible{outline:2px solid #ffe36b;outline-offset:-3px}
-.labels{position:absolute;inset:0;pointer-events:none}
-.mock{position:absolute;left:12px;top:12px;font-family:Silkscreen,monospace;font-size:10px;color:#000;background:#ffe36b;padding:3px 8px;border-radius:4px;box-shadow:2px 2px 0 #000;z-index:3}
-.tools{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:3}
-.tool{font-family:Silkscreen,monospace;font-size:11px;background:rgba(10,8,16,.85);color:var(--text);border:2px solid #000;border-radius:6px;padding:5px 9px;cursor:pointer;box-shadow:0 2px 0 #000;user-select:none}
-.tool:hover{background:#2a2340}
-.tool:focus-visible{outline:2px solid #ffe36b;outline-offset:2px}
-.navigation{position:absolute;left:12px;bottom:12px;z-index:3;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:rgba(10,8,16,.9)}
-.nav-buttons{display:flex;gap:6px;align-items:center}
-.navigation .tool{min-width:44px;min-height:44px;font:600 18px Inter,system-ui,sans-serif;padding:6px}
-.navigation .nav-mode{font:11px Silkscreen,monospace;min-width:72px}
-.navigation .nav-mode[aria-pressed="true"]{background:#ffe36b;color:#111}
-.nav-hint{font:11px Inter,system-ui,sans-serif;color:var(--mute);max-width:310px}
-@media(max-width:520px){.tools{gap:3px;right:6px}.tools .tool{font-size:9px;padding:6px}.navigation{left:8px;bottom:8px;padding:8px}.nav-hint{max-width:280px}}
-.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#2a1d08;border:2px solid var(--warn);color:#ffe9b0;font-family:Silkscreen,monospace;font-size:11px;padding:7px 12px;border-radius:8px;box-shadow:0 3px 0 #000;display:none;white-space:nowrap;z-index:4}
-.loading{position:absolute;inset:0;display:grid;place-items:center;font-family:Silkscreen,monospace;color:var(--mute);z-index:5;background:#05050a}
-aside{border-left:2px solid #000;background:var(--panel);display:grid;grid-template-rows:auto 1fr;min-height:0}
-.inspector{padding:14px;border-bottom:2px solid #000;min-height:200px}
-h3{margin:0;font-family:Silkscreen,monospace;font-size:12px;color:var(--mute);font-weight:400}
-.who{display:flex;gap:12px;align-items:center;margin-top:10px}
-.who>div:last-child{min-width:0;overflow-wrap:anywhere}
-.kv>span,.ev>span{min-width:0;overflow-wrap:anywhere}
-.av{width:52px;height:52px;border-radius:12px;border:2px solid #000;display:grid;place-items:center;font-size:24px}
-.who .n{font-weight:700;font-size:16px}.who .r{color:var(--mute);font-size:12.5px}
-.tag{display:inline-block;font-family:Silkscreen,monospace;font-size:10px;padding:1px 6px;border-radius:4px;color:#000;margin-top:4px}
-.kv{display:grid;grid-template-columns:62px 1fr;gap:4px 10px;margin-top:12px;font-size:12.5px}
-.kv span:nth-child(odd){color:var(--dim)}
-.btn{text-decoration:none;display:inline-block;margin-top:12px;font-family:Silkscreen,monospace;font-size:11px;background:#ff8a3d;color:#1a0d00;border:2px solid #000;border-radius:6px;padding:6px 10px;box-shadow:0 2px 0 #000}
-.empty{color:var(--dim);font-size:12.5px;margin-top:10px}
-.feed{overflow:auto;padding:12px 14px;min-height:0}
-.ev{display:grid;grid-template-columns:38px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
-.ev time{font-family:Silkscreen,monospace;font-size:10px;color:var(--dim);padding-top:2px}
-/* labels over the 3D scene */
-.lbl{position:absolute;left:0;top:0;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;gap:4px;white-space:nowrap;will-change:transform}
-.lbl.dim{opacity:.15}
-.name{font:600 11px Inter,system-ui,sans-serif;background:rgba(10,8,16,.82);color:#f1edf9;padding:2px 8px 2px 6px;border-radius:9px;display:flex;align-items:center;gap:5px}
-.name i{width:7px;height:7px;border-radius:50%;display:inline-block}
-.bub{font:11px Silkscreen,monospace;background:#fff;color:#111;border:2px solid #111;border-radius:6px;padding:3px 8px;position:relative;animation:pop .25s ease-out}
-.bub:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:6px solid transparent;border-top-color:#111;border-bottom:0}
-.ban{font:9px "Press Start 2P",monospace;background:#ffe36b;color:#111;border:2px solid #000;border-radius:3px;padding:4px 6px;animation:pop .3s ease-out}
-.sign{font:9px Silkscreen,monospace;color:#f5e7c4;background:#1b1424;border-top:2px solid #d4af37;padding:2px 6px;border-radius:2px;letter-spacing:.5px}
-@keyframes pop{from{transform:scale(.4);opacity:0}}
-@media (max-width:860px){main{grid-template-columns:1fr;grid-template-rows:1fr 200px}aside{border-left:0;border-top:2px solid #000;grid-template-columns:1fr 1fr;grid-template-rows:1fr}.inspector{border-bottom:0;border-right:2px solid #000;min-height:0;overflow:auto}.logo{font-size:14px}.chips{margin-left:0}}
-@media (max-width:520px){aside{grid-template-columns:1fr}.feed,.stats,.mock{display:none}.chips{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.toast{white-space:normal;width:90%;text-align:center;font-size:10px}}
-/* Detailed office presentation: neutral chrome leaves the warm scene in focus. */
-:root{--bg:#101119;--panel:#171722;--panel2:#222230;--line:#30303d;--mute:#a5a6ba;--dim:#85869a}
-header{background:linear-gradient(#20212a,#12131c);padding:12px 16px}
-main{grid-template-columns:minmax(0,1fr) 310px}
-.stage{background:#887661}
-.inspector{min-height:190px;padding:18px}
-.empty{color:var(--mute);line-height:1.7}
-.av{overflow:hidden;width:64px;height:64px;background:#252733!important}
-.av img{width:100%;height:100%;object-fit:cover}
-.room-sign{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap;font:10px Silkscreen,monospace;letter-spacing:.5px;color:#fff;background:#25252beF;border:1px solid #a9a08d;box-shadow:0 3px 5px #0007;border-radius:3px;padding:5px 12px;will-change:transform}
-.sign{border-color:#c9c1ac}
-.feed{padding:18px}
-.ev{padding:10px 0;line-height:1.6}
-.name{background:#202128e8;box-shadow:0 2px 5px #0004}
-@media(max-width:860px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 210px}.room-sign{font-size:8px;padding:3px 5px}}
-@media(max-width:520px){header{padding:10px;gap:9px}.room-sign{font-size:7px;padding:2px 4px}.av{width:52px;height:52px}.inspector{padding:12px}}
-</style>
-<style>
-/* Day/night controls share the scene's setting; the inspector remains readable in either. */
-:root[data-appearance=light]{--bg:#f4f2ef;--panel:#fffdf9;--panel2:#eae6df;--line:#c7c0b5;--text:#282a30;--mute:#555b65;--dim:#626976;--ok:#237446;--warn:#8c5906}
-:root[data-appearance=light] header{background:var(--panel);border-color:var(--line)}
-:root[data-appearance=light] .logo .b{color:var(--text);filter:none}
-:root[data-appearance=light] .sub{color:#326637}
-:root[data-appearance=light] :is(.stat,.tool,.navigation){background:var(--panel);color:var(--text);border-color:var(--line);box-shadow:none}
-:root[data-appearance=light] :is(aside,.inspector){border-color:var(--line)}
-.tools{align-items:center}.tools .theme-switch{color:var(--text)}
-@media(max-width:520px){.tools .tool{min-height:44px;font-size:11px}.tools{align-items:center;flex-wrap:wrap;max-width:calc(100% - 60px)}}
-.mobile-status,.aside-switch{display:none}
-@media(max-width:520px){
-  .app{grid-template-rows:auto auto minmax(0,1fr)}
-  .mobile-status{display:block;padding:7px 12px;font:600 14px Inter,system-ui,sans-serif;color:#111;background:var(--warn);overflow-wrap:anywhere}
-  main{grid-template-rows:minmax(0,1fr) min(35vh,280px)}
-  aside{grid-template-rows:auto minmax(0,1fr)}
-  .aside-switch{display:flex;gap:6px;padding:6px 8px;border-bottom:1px solid var(--line)}
-  .aside-switch button{flex:1;min-height:44px;font:600 14px Inter,system-ui,sans-serif}
-  .aside-switch button[aria-pressed="true"]{background:#ffe36b;color:#111}
-  :root[data-appearance=light] .aside-switch button[aria-pressed="true"]{background:#ffe36b;color:#111}
-  aside[data-panel="inspector"] .feed,aside[data-panel="activity"] .inspector{display:none}
-  aside[data-panel="activity"] .feed{display:grid;min-height:0}
-  .inspector{border-right:0}.ev{font-size:14px}
-}
-@media(prefers-reduced-motion:reduce){.bub,.ban,.toast{animation:none!important;transition:none!important}}
-#boss[aria-pressed="true"],#autoSky[aria-pressed="true"]{background:#ffe36b;color:#111}
-@media(min-width:521px){.tools{flex-wrap:wrap;justify-content:flex-end;max-width:calc(100% - 190px)}}
-.boss-prompt{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:4;min-height:44px;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis}
-.boss-prompt[hidden]{display:none}
-@media(max-width:860px){.boss-prompt{bottom:190px}}
-.problem{display:flex;gap:6px;align-items:flex-start;margin-top:8px;font-size:12.5px;line-height:1.5}
-.problem>span:last-child{min-width:0;overflow-wrap:anywhere}
-.sev{flex:none;font:10px Silkscreen,monospace;padding:1px 6px;border-radius:4px}
-/* Keep the camera viewport clear. Tool rows scroll independently on narrow screens. */
-#immersive{display:none}
-.skyline .stage{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;background:var(--panel)}
-.skyline #view{position:relative;grid-area:2/1/3/-1;min-width:0;min-height:0;overflow:hidden}
-.skyline .tools,.skyline .navigation{position:static;align-items:center;flex-flow:row nowrap;gap:6px;padding:6px 8px;max-width:none;overflow-x:auto;scrollbar-width:thin;border:0;border-radius:0;background:var(--panel);justify-content:safe center}
-.skyline .tools{grid-area:1/1}
-.skyline .navigation{grid-area:3/1/4/-1}
-.skyline .tool,.skyline .mock{flex:none;white-space:nowrap}
-.skyline .mock{position:static;margin-right:auto}
-.skyline #immersive{grid-area:1/2;display:block;align-self:center;margin:5px 8px 5px 0;min-width:44px;min-height:44px;font:22px system-ui}
-.skyline .nav-hint{font:12px/1.4 system-ui,sans-serif;margin-left:8px}
-.skyline .boss-prompt{bottom:70px}
-.skyline .loading{grid-area:1/1/-1/-1}
-.skyline #agentPicker{display:block;width:100%;min-height:44px;margin-bottom:12px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px;font:inherit}
-.skyline .inspector{min-width:0;overflow:auto}
-:root.skyline .navigation .nav-mode[aria-pressed=true]{background:#ffe36b;color:#111}
-@media(min-width:861px){.skyline .inspector{max-height:58vh}}
-@media(max-width:1040px){.skyline .nav-hint{display:none}}
-@media(max-width:520px){
-  .skyline .tools,.skyline .navigation,.skyline .nav-buttons{gap:3px}
-  .skyline .tool{padding:5px 7px}
-  .skyline .navigation .tool{min-width:clamp(36px,11vw,44px)}
-  .skyline .navigation .nav-mode{min-width:66px;padding:4px}
-  .skyline main{grid-template-rows:minmax(0,1fr) min(30vh,240px)}
-}
-@media(max-width:520px) and (min-height:720px){
-  .skyline .tools{flex-wrap:wrap}
-}
-@media(max-height:540px) and (min-width:521px){
-  .skyline header{padding:4px 8px;justify-content:center}
-  .skyline header>:not(.chips){display:none}
-  .skyline .chips{margin:0}
-  .skyline .app{grid-template-rows:auto minmax(0,1fr)}
-  .skyline main{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) min(32vw,260px)}
-  .skyline aside{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
-  .skyline .inspector{max-height:50vh;min-height:0}
-}
-.immersive .stage{position:fixed;inset:0;z-index:10;display:block}
-.immersive #view{position:absolute;inset:0}
-.immersive :is(header,aside,.mobile-status,.tools,.navigation,.toast){display:none!important}
-.immersive #immersive{position:absolute;top:4px;right:4px;z-index:4;opacity:.7}
-.immersive #immersive:is(:hover,:focus-visible){opacity:1}
-.immersive .boss-prompt{bottom:12px}
-</style>
+<link rel="stylesheet" href="office.css">
+<script>
+// Day or night is known before the first paint, so the opening screen never flashes.
+{ const q = new URLSearchParams(location.search).get("night"); let night = q === "1"; if (q === null) try { night = localStorage.getItem("pixel-office.night") === "true"; } catch { /* private window */ } document.documentElement.dataset.appearance = night ? "dark" : "light"; }
+</script>
 <script type="importmap">
 { "imports": {
   "three": "/vendor/three/build/three.module.js",
@@ -176,77 +20,84 @@ main{grid-template-columns:minmax(0,1fr) 310px}
 </script>
 </head>
 <body>
-<div class="app">
-<header>
-  <div><div class="logo"><span class="a">AGENT</span> <span class="b">OFFICE</span></div><div class="sub">EVERY AGENT IN HQ · JARVIS · LACEDUPBOT, LIVE</div></div>
-  <div class="stats"><span class="stat">WORKING<b id="sWork" style="color:var(--ok)">0</b></span><span class="stat">NEEDS YOU<b id="sWait" style="color:var(--warn)">0</b></span><span class="stat">IN OFFICE<b id="sAll">0</b></span></div>
-  <div class="chips" id="filters" role="group" aria-label="Show agents by organization">
-    <button type="button" class="chip on" data-f="all" aria-pressed="true">ALL</button>
-    <button type="button" class="chip" data-f="HQ" aria-pressed="false"><span class="d" style="background:var(--hq)"></span>HQ</button>
-    <button type="button" class="chip" data-f="Jarvis" aria-pressed="false"><span class="d" style="background:var(--jarvis)"></span>JARVIS</button>
-    <button type="button" class="chip" data-f="Agents" aria-pressed="false"><span class="d" style="background:var(--agents)"></span>AGENTS</button>
-    <button type="button" class="chip" data-f="LacedupBot" aria-pressed="false"><span class="d" style="background:var(--bot)"></span>LACEDUPBOT</button>
-  </div>
-</header>
-<div class="mobile-status" id="mobileMode" role="status" aria-live="polite">CONNECTING…</div>
-<main>
+<main class="app">
   <div class="stage" id="stage">
     <div id="view"></div>
-    <button class="tool" type="button" id="immersive" aria-label="Immersive view" aria-pressed="false" title="Immersive view (Esc to return)">⛶</button>
     <div class="labels" id="labels"></div>
-    <div class="mock" id="mode" role="status" aria-live="polite">CONNECTING…</div>
-    <div class="tools"><button type="button" class="theme-switch" id="night" role="switch" aria-label="Night mode" aria-checked="false"><svg class="theme-scene" viewBox="0 0 96 44" aria-hidden="true" focusable="false">
+    <header class="plate">
+      <div class="maker">
+        <svg viewBox="0 0 46 32" aria-hidden="true"><rect x="1.5" y="1.5" width="43" height="29" rx="14.5"/><rect x="6.5" y="6.5" width="33" height="19" rx="9.5"/><rect x="11.5" y="11.5" width="23" height="9" rx="4.5"/></svg>
+        <div><h1>Pixel Office</h1><div id="mode" role="status" aria-live="polite">Connecting…</div></div>
+      </div>
+      <div class="figure"><b id="sWork">0</b><span>Working</span></div>
+      <button type="button" class="figure" id="waiting" disabled title="Go to whoever needs you"><b id="sWait">0</b><span>Need you</span></button>
+      <div class="figure"><b id="sAll">0</b><span>In today</span></div>
+    </header>
+    <div class="bar tools" role="group" aria-label="Scene settings">
+      <div class="sky"><button type="button" class="theme-switch" id="night" role="switch" aria-label="Night mode" aria-checked="false"><svg class="theme-scene" viewBox="0 0 96 44" aria-hidden="true" focusable="false">
   <rect class="theme-sky" x="1" y="1" width="94" height="42" rx="21" />
   <g class="theme-clouds"><path d="M48 43a9 9 0 0 1 17-4 12 12 0 0 1 23-5 8 8 0 0 1 8 8v2H48Z"/><circle cx="86" cy="17" r="12"/></g>
   <g class="theme-stars"><path d="m17 12 1 3 3 1-3 1-1 3-1-3-3-1 3-1Zm22 12 1 2 2 1-2 1-1 2-1-2-2-1 2-1Z"/><circle cx="10" cy="28" r="1"/><circle cx="29" cy="9" r="1"/><circle cx="47" cy="16" r="1.2"/></g>
   <g class="theme-thumb"><circle class="theme-ring" r="36"/><circle class="theme-ring" r="29"/><circle class="theme-ring" r="23"/><circle class="theme-disc" r="17"/><g class="theme-craters"><circle cx="-6" cy="2" r="5"/><circle cx="5" cy="-7" r="3"/><circle cx="7" cy="6" r="3.5"/></g></g>
   <rect class="theme-rim" x="1" y="1" width="94" height="42" rx="21" />
-</svg></button><button type="button" class="tool" id="autoSky" aria-pressed="false" title="Follow the real time of day">AUTO SKY</button><button type="button" class="tool" id="boss" aria-pressed="false" title="Boss mode (B)">BOSS</button><button type="button" class="tool" id="quality" aria-label="High graphics quality" aria-pressed="true">HIGH</button><button class="tool" id="desks" title="See the detailed workstations">DESKS</button><button class="tool" id="fit" title="Reset the camera to the office overview (Home)">⤢ OVERVIEW</button></div>
-    <div class="navigation" role="group" aria-label="Camera navigation">
-      <div class="nav-buttons">
-        <button class="tool" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)">−</button>
-        <button class="tool" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
-        <button class="tool nav-mode" id="rotate" aria-pressed="false" title="Drag rotates the view; turn off to drag-move instead">ROTATE</button>
-      </div>
-      <div class="nav-buttons">
-        <button class="tool" data-pan="left" aria-label="Move view left" title="Move left (A or left arrow)">←</button>
-        <button class="tool" data-pan="up" aria-label="Move view forward" title="Move forward (W or up arrow)">↑</button>
-        <button class="tool" data-pan="down" aria-label="Move view backward" title="Move backward (S or down arrow)">↓</button>
-        <button class="tool" data-pan="right" aria-label="Move view right" title="Move right (D or right arrow)">→</button>
-      </div>
-      <div class="nav-hint" id="navHint">Drag to move · Right-drag to rotate · Scroll to zoom · WASD / arrows</div>
+</svg></button></div>
+      <button type="button" class="tool" id="autoSky" aria-pressed="false" title="Follow the real time of day"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg><span>Real time</span></button>
+      <button type="button" class="tool" id="boss" aria-pressed="false" title="Walk the floor yourself (B)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6L9.5 11l3-3 2 3.5 3 1M11.5 15l3 2 1 4M6.5 12l1.5-3 4.5-1.5"/></svg><span>Walk</span></button>
+      <button type="button" class="tool" id="quality" aria-pressed="true" title="Turn off for older computers"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 20 8v8l-8 4.5L4 16V8Z"/><path d="M4 8l8 4.5L20 8M12 12.5v8"/></svg><span>High detail</span></button>
+      <button type="button" class="tool" id="immersive" aria-pressed="false" title="Full view (Esc to return)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="sr">Full view</span></button>
     </div>
+    <div class="bar navigation" role="group" aria-label="Camera">
+      <div class="group view">
+        <button type="button" class="tool" id="fit" aria-label="Whole building" title="Whole building (Home)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="6"/><rect x="6.5" y="9.7" width="11" height="4.6" rx="2.3"/></svg><span>Building</span></button>
+        <button type="button" class="tool" id="desks" aria-label="Desks" title="The desks"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h18M5.5 13v7M18.5 13v7"/><rect x="8" y="4" width="8" height="6" rx="1"/><path d="M12 10v3"/></svg><span>Desks</span></button>
+        <button type="button" class="tool" id="lounge" aria-label="Front desk" title="The front desk, courtyard and coffee bar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-7h16v7M2.5 13h19M12 13V9"/><circle cx="12" cy="6.2" r="2.6"/></svg><span>Front desk</span></button>
+      </div>
+      <div class="group">
+        <button type="button" class="tool" id="zoomOut" aria-label="Zoom out" title="Zoom out (−)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button type="button" class="tool" id="zoomIn" aria-label="Zoom in" title="Zoom in (+)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+        <button type="button" class="tool" id="rotate" aria-label="Drag to rotate" aria-pressed="false" title="Drag to rotate instead of move"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 0 1 13-5l2 2.2M19.5 12a7.5 7.5 0 0 1-13 5l-2-2.2"/><path d="M19.5 4.6v4.6h-4.6M4.5 19.4v-4.6h4.6"/></svg></button>
+      </div>
+      <div class="group pan">
+        <button type="button" class="tool" data-pan="left" aria-label="Move view left" title="Move left (A or left arrow)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>
+        <button type="button" class="tool" data-pan="up" aria-label="Move view forward" title="Move forward (W or up arrow)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        <button type="button" class="tool" data-pan="down" aria-label="Move view backward" title="Move backward (S or down arrow)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button>
+        <button type="button" class="tool" data-pan="right" aria-label="Move view right" title="Move right (D or right arrow)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+    <div id="navHint"></div>
     <button type="button" class="tool boss-prompt" id="bossPrompt" hidden></button>
     <div class="toast" role="status" id="toast"></div>
-    <div class="loading" id="loading">LOADING THE OFFICE…</div>
+    <div class="loading" id="loading"><svg viewBox="0 0 240 130" aria-hidden="true"><rect class="lane" x="5" y="5" width="230" height="120" rx="60"/><rect class="lane" x="17" y="17" width="206" height="96" rx="48"/><rect class="lane" x="29" y="29" width="182" height="72" rx="36"/><rect class="lap" x="17" y="17" width="206" height="96" rx="48" pathLength="1"/></svg><span id="loadingText" role="status">Opening the office…</span></div>
   </div>
-  <aside data-panel="inspector">
-    <div class="aside-switch" role="group" aria-label="Office details">
-      <button type="button" class="tool" data-panel="inspector" aria-controls="insp" aria-pressed="true">Inspector</button>
+  <aside data-panel="inspector" aria-label="People and activity">
+    <div class="aside-switch" role="group" aria-label="Show">
+      <button type="button" class="tool" data-panel="inspector" aria-controls="insp" aria-pressed="true">People</button>
       <button type="button" class="tool" data-panel="activity" aria-controls="activityPanel" aria-pressed="false">Activity</button>
     </div>
-    <section class="inspector" id="insp" aria-label="Agent inspector">
-      <select id="agentPicker" aria-label="Follow an agent" hidden></select>
-      <div id="details"></div>
-    </section>
-    <div class="feed" id="activityPanel"><h3>ACTIVITY</h3><div id="problems" aria-label="Current problems"></div><div id="feed"></div></div>
+    <div class="lanes" id="filters" role="group" aria-label="Show people from">
+      <button type="button" class="chip on" data-f="all" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-f="HQ" aria-pressed="false"><i style="--org:var(--hq)"></i>HQ</button>
+      <button type="button" class="chip" data-f="Jarvis" aria-pressed="false"><i style="--org:var(--jarvis)"></i>Jarvis</button>
+      <button type="button" class="chip" data-f="Agents" aria-pressed="false"><i style="--org:var(--agents)"></i>Agents</button>
+      <button type="button" class="chip" data-f="LacedupBot" aria-pressed="false"><i style="--org:var(--bot)"></i>LacedUpBot</button>
+    </div>
+    <section class="inspector" id="insp" aria-label="People"><ul class="roster" id="roster"></ul><div id="details" hidden></div></section>
+    <section class="feed" id="activityPanel" aria-labelledby="activityTitle"><h2 id="activityTitle">Activity</h2><div id="problems" aria-label="Current problems"></div><div id="feed"></div></section>
   </aside>
 </main>
-</div>
 <script type="module">
 import { escapeHTML as esc, safeLink, appHealth, createLivePoller } from "./live-ui.mjs";
 import { blockedWorkers } from "./blocked-work.mjs";
 import { newestConversations, conversationLink, conversationModel } from "./conversations.mjs";
 import { SEVERITY_TOKENS, groupErrors, computeSkyLighting, nearestDeskWorker, walkStep, assignLounge, isDownState } from "./office-features.mjs";
-import { W, D, LAYOUT, HALL, ROOMS as CAMPUS_ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } from "./campus-layout.mjs";
-import { configureSkylineLighting, lightSkyline, loadSkyline, skylineOverview } from "./skyline.mjs";
-import { readCrew, prepareCrew, disposeCrew } from "./crew.mjs";
+import { VIEWS, animateHouse, captureHouse, hazeHouse, houseOverview, houseQuality, installHouse, lightHouse, loadHouse, paintScreens } from "./house.mjs";
+import { disposePerson, preparePeople, readPeople } from "./people.mjs";
 import * as THREE from "three";
 import { DETAIL_PROPS, furnishInterior, buildCampus, dressHuman, typeAtDesk, disposeHuman } from "./interior.js";
 import { refineInterior, workstationTexture, styleHair, SecurityViews, smoothCharacterGeometry } from "./premium.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
-import { retargetClips, UAL_BODY, UAL_TO_SYNTY } from "./retarget.js";
+import { retargetClips, UAL_TO_SYNTY } from "./retarget.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
@@ -263,12 +114,16 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 // Settings
 // =============================================================================================
 const q = new URLSearchParams(location.search);
-let skyline = null;
-let ROOMS = CAMPUS_ROOMS;
 const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 let reducedMotion = motionPreference.matches;
 const MOBILE = matchMedia("(pointer: coarse)").matches || innerWidth < 800;
 let HIGH = q.get("q") ? q.get("q") === "high" : !MOBILE;
+// Track House is the office. The Synty campus stands in when its files are missing, or with ?campus=1.
+const house = await loadHouse(q, MOBILE);
+const plan = await import(house ? "./track-layout.mjs" : "./campus-layout.mjs");
+const { W, D, LAYOUT, HALL, ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } = plan;
+const SPOTS = plan.SPOTS || { courier: { x: 11, z: 22 }, janitor: { x: 10, z: 12 }, report: { x: 21, z: 13 }, tidy: { x: 20, z: 17 }, patrol: [{ x: 10, z: 13 }, { x: 4, z: 6 }, { x: 20, z: 6 }], boss: { x: 17, z: 9 } };
+const PAD = plan.PAD || { x: 7.8, z: 4.8 };
 const ORG = { HQ: "#ff8a3d", Jarvis: "#38e1ff", Agents: "#a78bfa", LacedupBot: "#ff6fb1" };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (l) => l[Math.floor(Math.random() * l.length)];
@@ -318,11 +173,11 @@ controls.screenSpacePanning = false;
 const HOME = { target: new THREE.Vector3(W / 2, .25, D / 2), pos: new THREE.Vector3(W / 2, 30, D / 2 + 23) };
 function fitOffice() {
   const aspect = Math.max(.1, camera.aspect);
-  if (skyline) {
-    Object.assign(HOME, skylineOverview(aspect, camera.fov));
+  if (house) {
+    Object.assign(HOME, houseOverview(aspect, camera.fov));
     const distance = HOME.pos.distanceTo(HOME.target);
     controls.maxDistance = Math.max(80, distance * 1.4);
-    camera.far = controls.maxDistance + 250;
+    camera.near = .3; camera.far = controls.maxDistance + 250;
     camera.updateProjectionMatrix();
     return;
   }
@@ -347,19 +202,20 @@ composer.addPass(new OutputPass());
 let securityViews = null;
 function applyQuality() {
   gtao.enabled = HIGH;
-  bloom.enabled = !skyline || HIGH;
+  bloom.enabled = !house || HIGH;
   smaa.enabled = HIGH;
+  // Without the smoothing pass, the frame itself is multisampled.
+  for (const target of [composer.renderTarget1, composer.renderTarget2]) if (target.samples !== (HIGH ? 0 : 4)) { target.samples = HIGH ? 0 : 4; target.dispose(); }
   if (securityViews) securityViews.enabled = HIGH;
-  // Zero-intensity area lights still cost shader work. Keep the four local lights on low.
-  if (skyline) {
-    for (const light of bounceLights) light.visible = HIGH;
+  if (house) {
+    houseQuality(house, HIGH);
     sun.shadow.bias = HIGH ? -.00016 : -.00029;
     sun.shadow.normalBias = HIGH ? .012 : .021;
     sun.shadow.radius = HIGH ? 1.8 : 1.2;
   } else {
     for (const light of bounceLights) light.intensity = HIGH ? (night ? .18 : .65) : 0;
   }
-  const shadowType = skyline ? THREE.PCFShadowMap : HIGH ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
+  const shadowType = house ? THREE.PCFShadowMap : HIGH ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
   if (renderer.shadowMap.type !== shadowType) {
     renderer.shadowMap.type = shadowType;
     // The receiver shader and shadow texture must use the same sampling method.
@@ -368,13 +224,12 @@ function applyQuality() {
       for (const material of (Array.isArray(object.material) ? object.material : [object.material])) material.needsUpdate=true;
     });
   }
-  const ratio = Math.min(devicePixelRatio, HIGH ? (skyline ? 1.5 : 2) : 1.25);
+  const ratio = Math.min(devicePixelRatio, HIGH ? (house ? 1.5 : 2) : 1.25);
   renderer.setPixelRatio(ratio);
   composer.setPixelRatio(ratio);
-  const shadowSize = HIGH ? (skyline ? 2048 : 4096) : 1024;
+  const shadowSize = HIGH ? 4096 : house ? 2048 : 1024;
   sun.shadow.mapSize.set(shadowSize, shadowSize); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
-  document.getElementById("quality").textContent = HIGH ? "HIGH" : "LOW";
-  document.getElementById("quality").setAttribute("aria-pressed", String(HIGH));
+    document.getElementById("quality").setAttribute("aria-pressed", String(HIGH));
   resize();
 }
 function resize() {
@@ -398,24 +253,9 @@ sun.castShadow = true; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 100 });
 scene.add(sun);
 const roomLights = [];
-const skylineLights = [];
-function addSkylineLights() {
-  for (const [x, y, z, color, day, night] of [
-    [3, 2.8, 1.85, "#a8ceff", 2.2, 5],      // server racks
-    [3.4, 2.7, 8.1, "#ffd2a1", 3, 6.5],     // sound studio
-    [15.5, 2.4, 15, "#8cdbff", 2, 4.2],     // hologram table
-    [22.6, 2.8, 19.5, "#ffdbaf", 2.5, 5.5], // HQ reception
-  ]) {
-    const light = new THREE.PointLight(color, day, 4.8, 2);
-    light.position.set(x, y, z);
-    light.castShadow = false;
-    world.add(light);
-    skylineLights.push({ light, day, night });
-  }
-}
 RectAreaLightUniformsLib.init();
 const bounceLights = [];
-for (const [x,z,width] of [[15.5,12.5,5],[20.5,19.5,3],[4,20.5,5]]) { // lounge, reception, boardroom
+for (const [x,z,width] of house ? [] : [[15.5,12.5,5],[20.5,19.5,3],[4,20.5,5]]) { // lounge, reception, boardroom
   const light = new THREE.RectAreaLight('#ffe0b4',.8,width,2.5);
   light.position.set(x-1.5,3,z-2); light.lookAt(x+.5,.25,z+.5); scene.add(light); bounceLights.push(light);
 }
@@ -596,9 +436,8 @@ const MODELS = {};
 const S = 0.8;
 const texLoader = new THREE.TextureLoader();
 const stex = (n) => { const t = texLoader.load(`/synty/textures/${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; };
-const ATLAS = stex("PolygonOffice_Texture_01_A");
 const SMAT = {
-  base: new THREE.MeshStandardMaterial({ map: ATLAS, roughness: 0.75, metalness: 0.05 }),
+  base: new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.05 }),
   glass: new THREE.MeshStandardMaterial({ color: "#cfe9ff", transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.2 }),
   screens: {},
 };
@@ -628,44 +467,33 @@ const CHARS = { jarvis: "SK_Chr_Business_Male_01", build: "SK_Chr_Developer_Male
   cortex: "SK_Chr_Developer_Female_01", zero: "SK_Chr_Business_Male_03",
   chief: "SK_Chr_Boss_Male_01", scout: "SK_Chr_Business_Female_02", ollama: "SK_Chr_Business_Male_04" };
 const NEEDED_CLIPS = ["Idle_Loop", "Walk_Loop", "Walk_Formal_Loop", "Sitting_Idle_Loop", "Sitting_Talking_Loop", "Interact", "Dance_Loop", "PickUp_Table", "Idle_Talking_Loop"];
+const opening = (text) => { document.getElementById("loadingText").textContent = text; };
 async function loadAll() {
   const options = { names: UAL_TO_SYNTY, restClip: "A_TPose", hip: "Pelvis", clips: NEEDED_CLIPS };
   const library = loader.loadAsync("assets/characters/AnimationLibrary_Godot_Standard.gltf");
-  if (skyline && q.get("crew") !== "legacy") {
+  let done = 0;
+  const report = (n, total) => { opening(`Opening the office… ${n} of ${total}`); document.getElementById("loading").style.setProperty("--lap", n / total); };
+  if (house && q.get("crew") !== "legacy") {
     try {
-      const [root, ual] = await Promise.all([readCrew(), library]);
-      const cloneLook = prepareCrew(root, Object.keys(CHARS), Object.keys(UAL_BODY));
-      const clips = retargetClips(root, ual.scene, ual.animations, {
-        ...options, groundFeet: ["Foot_L", "Foot_R", "ball_l", "ball_r"],
-      });
-      for (const name of NEEDED_CLIPS) {
-        const clip = clips.get(name);
-        if (!clip || !(clip.duration > 0) || !clip.validate() || clip.tracks.length < Object.keys(UAL_BODY).length + 1) {
-          throw new Error(`Invalid crew animation ${name}`);
-        }
-      }
-      MODELS.crew = { cloneLook, clips };
+      const looks = Object.keys(CHARS);
+      const [people, ual] = await Promise.all([readPeople(looks, () => report(++done, looks.length)), library]);
+      MODELS.crew = preparePeople(people, ual, NEEDED_CLIPS, house.receive);
     } catch (error) {
       console.warn("Custom crew unavailable, using the licensed characters.", error);
     }
   }
   const charFiles = MODELS.crew ? [] : [...new Set(Object.values(CHARS))];
-  // Only the box carried by moving workers is needed alongside the high-rise.
+  if (!house || charFiles.length) SMAT.base.map = stex("PolygonOffice_Texture_01_A");
   const jobs = [
-    ...(skyline ? ["CardboardBox_01"] : PROPS).map((n) => [n, `/synty/fbx/SM_Prop_${n}.fbx`, "prop"]),
+    ...(house ? [] : PROPS).map((n) => [n, `/synty/fbx/SM_Prop_${n}.fbx`, "prop"]),
     ...charFiles.map((n) => [n, `/synty/characters/${n}.fbx`, "char"]),
     ["ual", null, "gltf"],
   ];
-  let done = 0;
-  const tick = () => (document.getElementById("loading").textContent = `LOADING THE OFFICE… ${++done}/${jobs.length}`);
+  done = 0;
+  const tick = () => report(++done, jobs.length);
   await Promise.all(jobs.map(async ([n, url, kind]) => {
     if (kind === "gltf") { MODELS[n] = await library; return tick(); }
-    const obj = await fbxLoader.loadAsync(url).catch(error => {
-      if (!skyline || kind !== "prop") throw error;
-      console.warn("Carried box unavailable.", error);
-      return null;
-    });
-    if (!obj) return tick();
+    const obj = await fbxLoader.loadAsync(url);
     if (kind === 'char') obj.traverse(o => { if (o.isSkinnedMesh) { const original=o.geometry; o.geometry=smoothCharacterGeometry(original); original.dispose(); } });
     obj.traverse((o) => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(syntyMaterial) : syntyMaterial(o.material); o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
     obj.scale.setScalar(0.01 * S); obj.updateMatrixWorld(true);
@@ -712,6 +540,7 @@ function screenAt(x, y, z, rotY, seat, hue = 215, w = 0.3, h = 0.2) {
 // =============================================================================================
 // Furnishing every room
 // =============================================================================================
+const facing = (face) => (typeof face === "number" ? face : FACE[face]);
 const FACE = { up: Math.PI, down: 0, left: -Math.PI / 2, right: Math.PI / 2 }; // which way a seated agent looks
 const DESKS = []; // [x, z, desk model] of every workstation, for the detail passes
 // the largest scale (at most 1) at which a prop's footprint fits within `size` cells
@@ -868,6 +697,7 @@ function furnish() {
   // --- touches: exit sign by the front door
   place("Sign_Exit_01", 25.85, 20.5, 3, { y: 0.9 });
 }
+const padTop = house ? .05 : .15;
 const racks = [], softboxes = [], cctv = [], gpuGlow = {}, tvScreen = {}, arcade = {}, vault = {}, rocket = {};
 function neonSign(text, x, z, color) {
   const c = Object.assign(document.createElement("canvas"), { width: 512, height: 96 }), g = c.getContext("2d");
@@ -898,8 +728,8 @@ const labelsEl = document.getElementById("labels");
 function makeBody(look) {
   const resolvedLook = Object.hasOwn(CHARS, look) ? look : "part3";
   const character = MODELS.crew ? "Crew_" + resolvedLook : CHARS[resolvedLook];
-  const src = MODELS.crew || MODELS[character];
-  const model = MODELS.crew ? src.cloneLook(character) : SkeletonUtils.clone(src.scene);
+  const src = MODELS.crew ? MODELS.crew(resolvedLook) : MODELS[character];
+  const model = MODELS.crew ? src.model : SkeletonUtils.clone(src.scene);
   if (!MODELS.crew) {
     dressHuman(THREE, model, resolvedLook);
     styleHair(model, resolvedLook);
@@ -907,12 +737,12 @@ function makeBody(look) {
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
   const mixer = new THREE.AnimationMixer(model);
   const actions = {}; for (const [n, clip] of src.clips) actions[n] = mixer.clipAction(clip);
-  return { model, mixer, actions, robot: false, character };
+  return { model, mixer, actions, robot: false, character, height: src.height || 1.45 };
 }
 function disposeBody({ mixer, model }) {
   mixer.stopAllAction();
   mixer.uncacheRoot(model);
-  if (MODELS.crew) disposeCrew(model);
+  if (MODELS.crew) disposePerson(model);
   else disposeHuman(model);
 }
 // [Synty character clip, robot clip]
@@ -934,16 +764,16 @@ function makeAgent(o) {
   const body = makeBody(o.look);
   const group = new THREE.Group(); group.add(body.model); world.add(group);
   // status ring under the feet
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(.29, .024, 6, 40), new THREE.MeshBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(house ? .36 : .29, house ? .009 : .024, 6, 56), new THREE.MeshBasicMaterial({ color: "#4ade80", transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.035; group.add(ring);
 
   let el = null;
-  if (!skyline) {
+  {
     el = document.createElement("div"); el.className = "lbl";
-    el.innerHTML = `<div class="ban" style="display:none"></div><div class="bub" style="display:none"></div><div class="name"><i style="background:${ORG[o.org]}"></i><span class="agent-name">${esc(o.name)}</span></div>`;
+    el.innerHTML = `<div class="ban" style="display:none"></div><div class="bub" style="display:none"></div><div class="name" style="--org:${ORG[o.org]}"><span class="agent-name">${esc(o.name)}</span></div>`;
     labelsEl.appendChild(el);
   }
-  const a = { status: "idle", path: [], mode: "stand", speed: 1.7, ...o, body, group, ring, el, bubbleUntil: 0, bannerUntil: 0 };
+  const a = { status: "idle", path: [], mode: "stand", speed: house ? 1.45 : 1.7, ...o, body, group, ring, el, bubbleUntil: 0, bannerUntil: 0 };
   const s = o.seat && SEATS[o.seat], at = s || o.at || OUTSIDE;
   group.position.set(s ? s.x : at.x + 0.5, 0, s ? s.z : at.z + 0.5);
   if (s) { a.seatId = o.seat; sitDown(a, s); } else play(a, "idle", 0);
@@ -952,7 +782,7 @@ function makeAgent(o) {
 }
 function sitDown(a, s) {
   a.mode = s.kind === "stand" ? "stand" : "sit";
-  a.group.rotation.y = FACE[s.face];
+  a.group.rotation.y = facing(s.face);
   // the robot's sitting animation sits on the floor: lift it onto the chair
   a.group.position.set(s.x, a.body.robot && a.mode === "sit" ? 0.3 : 0, s.z);
   play(a, restAnim(a));
@@ -993,12 +823,25 @@ function goTo(a, target, then) {
   if (outside) { a.path.push([W - 0.5, ENTRANCE.z + 0.5]); sx = ENTRANCE.x; sz = ENTRANCE.z; }
   if (tx >= W) { a.path.push(...bfs(sx, sz, ENTRANCE.x, ENTRANCE.z), [OUTSIDE.x + 0.5, OUTSIDE.z + 0.5]); }
   else a.path.push(...bfs(sx, sz, tx, tz));
+  if (plan.smoothRoute && a.path.length) {
+    // walk the line a person would, and finish exactly at the chair
+    if (s) a.path[a.path.length - 1] = [s.x, s.z];
+    const from = [a.group.position.x, a.group.position.z];
+    a.path = outside || tx >= W ? a.path : plan.smoothRoute(from, a.path);
+  }
   a.seatTarget = s; a.seatId = s ? target : null; a.then = then || null;
   a.group.position.y = 0;
   a.mode = "walk"; play(a, a.carry ? "carry" : "walk");
-  if (a.carry && !a.boxProp && MODELS.CardboardBox_01) { const b = MODELS.CardboardBox_01.scene.clone(true); b.scale.multiplyScalar(0.55); b.position.set(0, 0.62, 0.28); a.group.add(b); a.boxProp = b; }
+  if (a.carry && !a.boxProp) { a.boxProp = carriedBox(); a.group.add(a.boxProp); }
   if (a.boxProp) a.boxProp.visible = !!a.carry;
   if (!a.path.length) arrive(a);
+}
+// The box somebody carries: the campus has a model for it, Track House uses a shoebox.
+function carriedBox() {
+  if (MODELS.CardboardBox_01) { const b = MODELS.CardboardBox_01.scene.clone(true); b.scale.multiplyScalar(0.55); b.position.set(0, 0.62, 0.28); return b; }
+  const b = new THREE.Group(), card = house.receive(std("#d9573d")), lid = house.receive(std("#f1e8d8"));
+  for (const [size, y, m] of [[[.36, .13, .24], 0, card], [[.375, .035, .255], .075, lid]]) { const part = new THREE.Mesh(new THREE.BoxGeometry(...size), m); part.position.y = y; part.castShadow = part.receiveShadow = true; b.add(part); }
+  b.position.set(0, 1.02, .34); return b;
 }
 function arrive(a) {
   if (a.seatTarget) sitDown(a, a.seatTarget); else { a.mode = "stand"; play(a, "idle"); }
@@ -1026,7 +869,7 @@ function stepAgents(dt) {
   }
 }
 const STATUS_COLOR = { working: "#4ade80", thinking: "#38bdf8", waiting: "#fbbf24", done: "#a3e635", error: "#f87171" };
-function say(a, text, secs = 3.5, icon = "") { if (!a) return; a.bubble = (icon ? icon + " " : "") + text; a.bubbleUntil = now + secs; if (!a.el) return; const b = a.el.querySelector(".bub"); b.textContent = a.bubble; b.style.display = ""; b.style.animation = "none"; b.offsetWidth; b.style.animation = ""; }
+function say(a, text, secs = 3.5) { if (!a) return; a.bubble = text; a.bubbleUntil = now + secs; if (!a.el) return; const b = a.el.querySelector(".bub"); b.textContent = a.bubble; b.style.display = ""; b.style.animation = "none"; b.offsetWidth; b.style.animation = ""; }
 function banner(a, text, secs = 3) { a.bannerUntil = now + secs; if (!a.el) return; const b = a.el.querySelector(".ban"); b.textContent = text; b.style.display = ""; }
 function setStatus(a, s, doing) { if (!a) return; a.status = s; if (doing !== undefined) a.doing = doing; refreshStats(); }
 
@@ -1038,17 +881,17 @@ function beam(a, b, color, secs = 2.4) {
   if (reducedMotion || !a || !b) return;
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, toneMapped: false });
   const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); world.add(mesh);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false })); world.add(orb);
+  const orb = new THREE.Mesh(new THREE.SphereGeometry(house ? .035 : .09, 16, 12), new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false })); world.add(orb);
   beams.push({ a, b, mesh, orb, mat, born: now, until: now + secs });
 }
 function updateBeams() {
   for (let i = beams.length - 1; i >= 0; i--) {
     const bm = beams[i];
     if (reducedMotion || now > bm.until || !agents.includes(bm.a) || !agents.includes(bm.b)) { world.remove(bm.mesh); world.remove(bm.orb); bm.mesh.geometry.dispose(); beams.splice(i, 1); continue; }
-    const A = bm.a.group.position.clone().setY(0.9), B = bm.b.group.position.clone().setY(0.9);
+    const A = bm.a.group.position.clone().setY(house ? 1.45 : .9), B = bm.b.group.position.clone().setY(house ? 1.45 : .9);
     const M = A.clone().lerp(B, 0.5); M.y += Math.min(2.5, A.distanceTo(B) * 0.25 + 0.5);
     const curve = new THREE.QuadraticBezierCurve3(A, M, B);
-    bm.mesh.geometry.dispose(); bm.mesh.geometry = new THREE.TubeGeometry(curve, 40, 0.025, 6, false);
+    bm.mesh.geometry.dispose(); bm.mesh.geometry = new THREE.TubeGeometry(curve, 40, house ? .009 : .025, 6, false);
     bm.orb.position.copy(curve.getPoint(((now - bm.born) * 0.7) % 1));
     bm.mat.opacity = 0.85 * Math.min(1, (bm.until - now) * 2);
   }
@@ -1078,12 +921,13 @@ function updateBursts(dt) {
     b.mesh.instanceMatrix.needsUpdate = true; b.mat.opacity = Math.min(1, (b.life - age) * 2);
   }
 }
-const flashLight = new THREE.PointLight("#ffffff", 0, 7, 2); flashLight.position.set(3.5, 1.4, 8.6); scene.add(flashLight);
+const flashLight = new THREE.PointLight("#ffffff", 0, 7, 2); flashLight.position.set(...(house ? [16.6, 1.9, 18.2] : [3.5, 1.4, 8.6])); scene.add(flashLight);
 let flashAt = -9;
 
 // =============================================================================================
 // Day and night
 // =============================================================================================
+let skyNow = null;
 function setNight(v, sky) {
   night = v;
   const toggle = document.getElementById("night");
@@ -1091,10 +935,8 @@ function setNight(v, sky) {
   toggle.title = night ? 'Switch to day mode' : 'Switch to night mode';
   document.documentElement.dataset.appearance = night ? 'dark' : 'light';
   if (CAST.jarvis && CAST.jarvis.pl) CAST.jarvis.pl.intensity = night ? 1.6 : 0.4;
-  if (skyline) {
-    lightSkyline(skyline, { scene, renderer, sun, hemi, bloom, bounceLights, skylineLights }, night, sky);
-    return;
-  }
+  skyNow = sky;
+  if (house) { lightHouse(house, { scene, renderer, sun, bloom }, night, sky); return; }
   hemi.intensity = night ? 0.24 : 0.9; hemi.color.set(night ? "#8792b7" : "#f4e6d6");
   sun.intensity = night ? 0.3 : 2.65; sun.color.set(night ? "#a4b5d5" : "#fff0d3");
   for (const light of bounceLights) light.intensity = HIGH ? (night ? .18 : .65) : 0;
@@ -1137,8 +979,8 @@ function resetCast() {
   makeAgent({ id: "guard", name: "Health check", org: "HQ", role: "Sample app status", look: "guard", seat: "guard", status: "working", doing: "Sample day · 3 of 3 apps running", icon: "🛡" });
   makeAgent({ id: "photo", name: "Live proof", org: "HQ", role: "Screenshots each change", look: "photo", seat: "photo", icon: "📸" });
   makeAgent({ id: "shipper", name: "Ship", org: "HQ", role: "Ships to Live, rolls back on trouble", look: "shipper", seat: "ship", icon: "🚀" });
-  makeAgent({ id: "courier", name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 11, z: 22 }, icon: "✉" });
-  makeAgent({ id: "janitor", name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", at: { x: 10, z: 12 }, icon: "🔒" });
+  makeAgent({ id: "courier", name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: SPOTS.courier, icon: "✉" });
+  makeAgent({ id: "janitor", name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", at: SPOTS.janitor, icon: "🔒" });
   refreshStats();
 }
 const SCRIPT = [
@@ -1147,7 +989,7 @@ const SCRIPT = [
   [5, () => { setStatus(CAST.scout, "working", "Comparing lace prices on 6 shops"); say(CAST.scout, "On it!", 2.5, "🔎"); goTo(CAST.scout, "lib1", (a) => say(a, "Researching…", 3, "📚")); }],
   [6, () => { goTo(CAST.zero, "coffee", (a) => { say(a, "Coffee break", 3, "☕"); after(3.5, () => goTo(a, "brk3")); }); log("Agents", "Agent Zero is idle: <b>coffee break</b>"); }],
   [8, () => { const l = makeAgent({ id: "lead", name: "Crew lead", org: "HQ", role: "Claude Code · crew lead", look: "lead", status: "thinking", doing: "Splitting “Shopping list” into parts", icon: "📋" }); hireFx(l, "CREW LEAD"); goTo(l, "war0", (a) => say(a, "Planning: Shopping list", 4, "🧠")); log("HQ", "New crew on <b>Recipe Box</b>: the lead is planning"); }],
-  [17, () => { setStatus(CAST.lead, "waiting", "3 parts ready: waiting for your approval"); say(CAST.lead, "3 parts ready: approve?", 5, "❗"); toast("🔔 Needs you: approve the crew's 3 parts"); log("HQ", "Crew lead <b>needs you</b>: approve 3 parts"); }],
+  [17, () => { setStatus(CAST.lead, "waiting", "3 parts ready: waiting for your approval"); say(CAST.lead, "3 parts ready: approve?", 5, "❗"); toast("Needs you: approve the crew's 3 parts"); log("HQ", "Crew lead <b>needs you</b>: approve 3 parts"); }],
   [22, () => {
     setStatus(CAST.lead, "working", "Watching 3 agents build"); say(CAST.lead, "Approved. Go team!", 3, "📋"); play(CAST.lead, "yes");
     log("HQ", "You approved the crew: <b>3 agents spun up</b>");
@@ -1157,7 +999,7 @@ const SCRIPT = [
       goTo(p, ["b4_8", "b7_8", "b10_8"][i], (a) => say(a, ["Coding list page", "Coding button", "Coding storage"][i], 3, "⌨"));
     }));
   }],
-  [26, () => { setStatus(CAST.hermes, "waiting", "Asking to run npm install"); say(CAST.hermes, "Needs approval: npm install", 4, "❗"); toast("🔔 Hermes asks: run npm install?"); log("Agents", "Hermes <b>needs you</b>: run npm install?"); goTo(CAST.hermes, "counter", (a) => { beam(a, CAST.jarvis, ORG.Agents, 2); play(a, "wave"); }); }],
+  [26, () => { setStatus(CAST.hermes, "waiting", "Asking to run npm install"); say(CAST.hermes, "Needs approval: npm install", 4, "❗"); toast("Hermes asks: run npm install?"); log("Agents", "Hermes <b>needs you</b>: run npm install?"); goTo(CAST.hermes, "counter", (a) => { beam(a, CAST.jarvis, ORG.Agents, 2); play(a, "wave"); }); }],
   [29, () => { say(CAST.jarvis, "Thinking locally…", 3, "🦙"); beam(CAST.jarvis, CAST.ollama, ORG.Jarvis, 3); setStatus(CAST.ollama, "thinking", "Answering Jarvis on your GPU"); log("Jarvis", "Jarvis asked <b>qwen3:8b</b> on your GPU"); }],
   [34, () => { setStatus(CAST.hermes, "working", "Installing and summarising"); say(CAST.hermes, "Approved, thanks!", 2.5, "✅"); goTo(CAST.hermes, "pod10"); log("Agents", "You approved Hermes's command"); }],
   [35, () => setStatus(CAST.ollama, "idle", null)],
@@ -1168,10 +1010,10 @@ const SCRIPT = [
   [56, () => { setStatus(CAST.photo, "idle", null); setStatus(CAST.shipper, "working", "Shipping Recipe Box"); say(CAST.shipper, "Shipping!", 3, "🚀"); rocket.born = now; log("HQ", "Shipping <b>Recipe Box</b> to Live"); }],
   [60, () => { confetti(); for (const a of agents) if (Math.random() < 0.6) { say(a, "🎉", 2.5); if (a.mode !== "walk") play(a, "happy"); } setStatus(CAST.shipper, "idle", null); shipsToday++; log("HQ", "<b>Shipped</b> Recipe Box · main@a1b2c3d · healthy"); }],
   [64, () => { for (const p of [...crew, CAST.lead]) leave(p); log("HQ", "The crew finished and <b>left the office</b>"); }],
-  [65, () => { goTo(CAST.courier, { x: 21, z: 13 }, (a) => { say(a, "GitHub: up to date", 3, "✉"); beam(a, CAST.guard, ORG.HQ, 1.6); after(3, () => goTo(a, { x: 11, z: 22 })); }); log("HQ", "GitHub sync: <b>up to date</b>"); }],
+  [65, () => { goTo(CAST.courier, SPOTS.report, (a) => { say(a, "GitHub: up to date", 3, "✉"); beam(a, CAST.guard, ORG.HQ, 1.6); after(3, () => goTo(a, SPOTS.courier)); }); log("HQ", "GitHub sync: <b>up to date</b>"); }],
   [69, () => { setStatus(CAST.scout, "done", "Found 3 deals"); say(CAST.scout, "Found 3 deals!", 3, "✅"); beam(CAST.scout, CAST.jarvis, ORG.LacedupBot, 2.5); goTo(CAST.scout, "bot4"); log("LacedupBot", "Scout finished: <b>3 deals</b> → Jarvis's inbox"); }],
-  [71, () => { const j = CAST.janitor; j.carry = true; setStatus(j, "working", "Encrypting tonight's backup"); goTo(j, "vault", (a) => { a.carry = false; play(a, "yes"); say(a, "Backed up · encrypted", 3, "🔒"); sparkle(a.group.position, "#d4af37"); vault.spin = now; setStatus(a, "idle", null); after(2.5, () => goTo(a, { x: 20, z: 17 })); }); log("HQ", "Backup <b>encrypted</b> and pushed to GitHub"); }],
-  [75, () => { setStatus(CAST.chief, "waiting", "Waiting: send the newsletter?"); say(CAST.chief, "Send the newsletter?", 5, "❗"); toast("🔔 Chief asks: send the newsletter?"); log("LacedupBot", "Chief <b>needs you</b>: send the newsletter?"); }],
+  [71, () => { const j = CAST.janitor; j.carry = true; setStatus(j, "working", "Encrypting tonight's backup"); goTo(j, "vault", (a) => { a.carry = false; play(a, "yes"); say(a, "Backed up · encrypted", 3, "🔒"); sparkle(a.group.position, "#d4af37"); vault.spin = now; setStatus(a, "idle", null); after(2.5, () => goTo(a, SPOTS.tidy)); }); log("HQ", "Backup <b>encrypted</b> and pushed to GitHub"); }],
+  [75, () => { setStatus(CAST.chief, "waiting", "Waiting: send the newsletter?"); say(CAST.chief, "Send the newsletter?", 5, "❗"); toast("Chief asks: send the newsletter?"); log("LacedupBot", "Chief <b>needs you</b>: send the newsletter?"); }],
   [83, () => { setStatus(CAST.chief, "working", "Sending to 1,240 subscribers"); say(CAST.chief, "Sending!", 2.5, "📨"); setStatus(CAST.scout, "idle", null); log("LacedupBot", "You approved Chief's newsletter"); }],
   [87, () => { goTo(CAST.zero, "pod16"); setStatus(CAST.openclaw, "working", "Triaging your inbox"); say(CAST.openclaw, "Triaging inbox", 3, "📥"); log("Agents", "OpenClaw started <b>triaging your inbox</b>"); }],
 ].sort((a, b) => a[0] - b[0]);
@@ -1193,7 +1035,7 @@ let skyTimer, manualNight = night;
 function applySky() {
   const sky = computeSkyLighting(new Date()), lamp = sky.lampIntensity;
   setNight(sky.isNight, sky);
-  if (skyline) return;
+  if (house) return;
   sun.position.set(...sky.sunPos); sun.color.set(sky.sunColor); sun.intensity = sky.sunIntensity;
   hemi.color.set(sky.hemiSky); hemi.groundColor.set(sky.hemiGround); hemi.intensity = sky.hemiIntensity;
   scene.background = new THREE.Color(sky.skyBg); scene.fog = new THREE.Fog(sky.skyBg, 90, 180);
@@ -1234,8 +1076,8 @@ function setAlarm(a, groups) {
 }
 function animateAlarm(a) {
   const { group, beacon } = a.alarm, desk = SEATS[a.deskId || a.homeSeat || a.seatId];
-  if (desk) group.position.set(desk.x + Math.sin(FACE[desk.face]) * 0.85, 1.05, desk.z + Math.cos(FACE[desk.face]) * 0.85);
-  else group.position.copy(a.group.position).setY(1.55);
+  if (desk) group.position.set(desk.x + Math.sin(facing(desk.face)) * 0.85, house ? 1.5 : 1.05, desk.z + Math.cos(facing(desk.face)) * 0.85);
+  else group.position.copy(a.group.position).setY(a.body.height + .22);
   if (!beacon) return;
   const pulse = reducedMotion ? 1 : (Math.sin(now * 5) + 1) / 2;
   beacon.material.opacity = 0.45 + 0.55 * pulse; beacon.scale.setScalar(0.85 + 0.3 * pulse);
@@ -1250,50 +1092,87 @@ const immersiveMode = () => document.documentElement.classList.contains("immersi
 function toggleImmersive() {
   const on = document.documentElement.classList.toggle("immersive");
   immersiveButton.setAttribute("aria-pressed", String(on));
-  immersiveButton.textContent = on ? "×" : "⛶";
   renderer.domElement.focus({ preventScroll: true });
 }
 immersiveButton.onclick = toggleImmersive;
-const agentPicker = document.getElementById("agentPicker");
-agentPicker.onchange = () => {
+const roster = document.getElementById("roster"), rows = new Map();
+const RANK = { waiting: 0, error: 1, working: 2, thinking: 2, done: 3 };
+roster.addEventListener("click", (e) => {
+  const row = e.target.closest(".person"); if (!row) return;
   if (boss) exitBoss();
-  const agent = agents.find(a => a.id === agentPicker.value);
-  select(agent || null);
-  if (!agent) overview();
-};
+  select(agents.find((a) => a.id === row.dataset.id) || null);
+  document.querySelector(".back")?.focus();
+});
+const facesDue = [];
+function drawNextFace() {
+  const a = facesDue.shift(); if (!a) return;
+  const src = portraitFor(a);
+  for (const row of rows.values()) if (row.look === a.look) { const img = new Image(); img.alt = ""; img.src = src; row.face.replaceChildren(img); }
+  if (facesDue.length) setTimeout(drawNextFace, 60);
+}
 function updateRoster() {
-  if (!skyline) return;
-  for (const a of agents) a.group.visible = filter === "all" || a.org === filter;
-  const visible = agents.filter(a => a.group.visible);
-  // Polling must not reset a keyboard selection while the list is open.
-  const options = agentPicker.options;
-  if (options.length === visible.length + 1 && visible.every((a, i) =>
-      options[i + 1].value === a.id && options[i + 1].textContent === a.name)) return;
-  agentPicker.replaceChildren(new Option("Follow an agent…", ""), ...visible.map(a => new Option(a.name, a.id)));
-  agentPicker.value = selected?.id || "";
+  if (house) for (const a of agents) a.group.visible = filter === "all" || a.org === filter;
+  const shown = agents.filter((a) => filter === "all" || a.org === filter).sort((a, b) => (RANK[a.status] ?? 4) - (RANK[b.status] ?? 4));
+  const ids = new Set(shown.map((a) => a.id));
+  for (const [id, row] of rows) if (!ids.has(id)) { row.li.remove(); rows.delete(id); }
+  // Rows are updated in place, and never reordered under someone's keyboard focus.
+  const settled = roster.contains(document.activeElement);
+  shown.forEach((a, i) => {
+    let row = rows.get(a.id);
+    if (!row) {
+      const li = document.createElement("li");
+      li.innerHTML = `<button type="button" class="person" style="--org:${ORG[a.org]}"><span class="face"></span><span><strong></strong><small></small></span><span class="state"></span></button>`;
+      const [button] = li.children; button.dataset.id = a.id;
+      row = { li, look: a.look, face: li.querySelector(".face"), name: li.querySelector("strong"), doing: li.querySelector("small"), state: li.querySelector(".state") };
+      rows.set(a.id, row); roster.append(li);
+      if (!facesDue.length) setTimeout(drawNextFace, 60);
+      facesDue.push(a);
+    }
+    const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+    set(row.name, a.name); set(row.doing, a.doing || a.role || ""); set(row.state, STATUS_TEXT[a.status] || a.status); row.state.dataset.s = a.status;
+    if (!settled && roster.children[i] !== row.li) roster.insertBefore(row.li, roster.children[i]);
+  });
 }
 const feed = document.getElementById("feed");
-function log(org, html, at) { const el = document.createElement("div"); el.className = "ev"; el.innerHTML = `<time>${(at ? new Date(at) : new Date()).toTimeString().slice(0, 5)}</time><span><span class="tag" style="background:${ORG[org]}">${org.toUpperCase()}</span> ${html}</span>`; feed.prepend(el); while (feed.children.length > 40) feed.lastChild.remove(); }
+function log(org, html, at) { const el = document.createElement("div"); el.className = "ev"; el.innerHTML = `<time>${(at ? new Date(at) : new Date()).toTimeString().slice(0, 5)}</time><span><i style="--org:${ORG[org]}" title="${org}"></i>${html}</span>`; feed.prepend(el); while (feed.children.length > 40) feed.lastChild.remove(); }
 let toastTimer; function toast(t) { const e = document.getElementById("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => (e.style.display = "none"), 4200); }
 function refreshStats() {
   updateRoster();
   document.getElementById("sWork").textContent = agents.filter((a) => a.status === "working" || a.status === "thinking").length;
-  document.getElementById("sWait").textContent = agents.filter((a) => a.status === "waiting").length;
+  const waiting = agents.filter((a) => a.status === "waiting").length;
+  document.getElementById("sWait").textContent = waiting; document.getElementById("waiting").disabled = !waiting;
   document.getElementById("sAll").textContent = agents.length;
 }
+document.getElementById("waiting").onclick = () => {
+  const queue = agents.filter((a) => a.status === "waiting"); if (!queue.length) return;
+  if (boss) exitBoss();
+  if (filter !== "all") document.querySelector('#filters [data-f="all"]').click();
+  select(queue[(queue.indexOf(selected) + 1) % queue.length]);
+  document.querySelector('.aside-switch [data-panel="inspector"]').click();
+};
 const STATUS_TEXT = { working: "Working", thinking: "Thinking", waiting: "Needs you", idle: "Idle", done: "Done", error: "Failed" };
-function select(a) { selected = a; cam.follow = a; if (a) cam.goal = { zoom: 6 }; renderInspector(); }
+// Meet people from their open side: beside the screen when they sit at a desk, in front when they stand.
+function portraitGoal(a) {
+  if (!house) return { zoom: 6 };
+  if (a.mode === "walk") return { zoom: 6.5 };
+  const yaw = a.group.rotation.y, turn = a.mode === "sit" ? 1.95 : .6, from = camera.position.clone().sub(a.group.position).setY(0).normalize();
+  const [dir] = [1, -1].map((s) => new THREE.Vector3(Math.sin(yaw + s * turn), 0, Math.cos(yaw + s * turn))).sort((p, q) => q.dot(from) - p.dot(from));
+  return { zoom: a.mode === "sit" ? 4.6 : 5.4, dir: dir.setY(.62).normalize() };
+}
+function select(a) { selected = a; cam.follow = a; if (a) cam.goal = portraitGoal(a); renderInspector(); }
 const portraits = new Map();
+let portraitRenderer = null;
 function portraitFor(a) {
   if (portraits.has(a.look)) return portraits.get(a.look);
-  const pr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  pr.setSize(128,128); pr.setPixelRatio(1); pr.outputColorSpace = THREE.SRGBColorSpace;
+  const pr = portraitRenderer ||= new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  pr.setSize(256,256); pr.setPixelRatio(1); pr.outputColorSpace = THREE.SRGBColorSpace;
   // The office environment texture belongs to a different WebGL context.
   // Use the portrait lights at fixed exposure so cached faces don't depend on the time of day.
   const ps = new THREE.Scene();
   if (MODELS.crew) pr.toneMapping = renderer.toneMapping;
-  ps.add(new THREE.HemisphereLight('#ffffff','#a08568',2));
-  const key = new THREE.DirectionalLight('#fff1d9',3); key.position.set(-2,3,4); ps.add(key);
+  ps.add(new THREE.HemisphereLight('#ffffff','#a08568', house ? 1.15 : 2));
+  if (house) { const rim = new THREE.DirectionalLight('#dbe9ff', 2.4); rim.position.set(3, 2.5, -3); ps.add(rim); }
+  const key = new THREE.DirectionalLight('#fff1d9', house ? 2.1 : 3); key.position.set(-2,3,4); ps.add(key);
   const body = makeBody(a.look); ps.add(body.model);
   const idle = body.actions.Idle_Loop; if (idle) { idle.play(); body.mixer.update(.1); }
   body.model.updateMatrixWorld(true);
@@ -1302,30 +1181,31 @@ function portraitFor(a) {
   const pc = new THREE.PerspectiveCamera(30,1,.01,20);
   if (MODELS.crew) {
     // Use the posed silhouette for vertical framing, including hair and hats.
-    headPosition.y = new THREE.Box3().setFromObject(body.model, true).max.y - .24;
-    pc.position.copy(headPosition).add(new THREE.Vector3(0, 0, 1.08));
+    headPosition.y = new THREE.Box3().setFromObject(body.model, true).max.y - .2;
+    pc.position.copy(headPosition).add(new THREE.Vector3(.22, .02, .98));
     pc.lookAt(headPosition);
   } else {
     pc.position.copy(headPosition).add(new THREE.Vector3(0,-.025,.75));
     pc.lookAt(headPosition.x,headPosition.y-.055,headPosition.z);
   }
-  pr.render(ps,pc); const url = pr.domElement.toDataURL(); pr.dispose(); disposeBody(body);
+  pr.render(ps,pc); const url = pr.domElement.toDataURL("image/webp", .9); disposeBody(body);
   portraits.set(a.look,url); return url;
 }
+const details = document.getElementById("details");
 function renderInspector() {
-  const el = document.getElementById("details");
-  if (skyline && document.activeElement !== agentPicker) agentPicker.value = selected?.id || "";
-  if (!selected) { el.innerHTML = `<h3>INSPECTOR</h3><div class="empty">Click anyone to follow them. Drag to move, scroll or pinch to zoom. Use the camera buttons below, or turn on Rotate to look around.</div>`; return; }
-  const a = selected, link = safeLink(a.link), [cx, cz] = cellOf(a), r = ROOMS.find((x) => x.id === zone[cz][cx]);
-  let locationName = "Hallway";
-  if (r) locationName = skyline ? r.name : r.name[0] + r.name.slice(1).toLowerCase();
-  if (skyline && r?.id === "lounge" && cx >= NOOK.x) locationName = "Laboratory";
-  el.innerHTML = `<h3>INSPECTOR · ${cam.follow === selected ? "FOLLOWING" : "SELECTED"}</h3><div class="who"><div class="av" style="background:${ORG[a.org]}22;border-color:${ORG[a.org]}"><img alt="${esc(a.name)} portrait" src="${portraitFor(a)}"></div><div><div class="n">${esc(a.name)}</div><div class="r">${esc(a.role)}</div><span class="tag" style="background:${ORG[a.org]}">${a.org.toUpperCase()}</span></div></div>
-    <div class="kv"><span>Status</span><span>${esc(STATUS_TEXT[a.status] || a.status)}</span><span>Doing</span><span>${esc(a.doing || "Nothing right now")}</span><span>Where</span><span>${esc(locationName)}</span></div>
-    ${skyline && a.bubbleUntil > now ? `<div class="empty">${esc(a.bubble)}</div>` : ""}
+  roster.hidden = !!selected; details.hidden = !selected;
+  if (!selected) { details.replaceChildren(); return; }
+  const a = selected, link = safeLink(a.link), [cx, cz] = cellOf(a), r = ROOMS.find((x) => x.id === zone[cz]?.[cx]);
+  let locationName = house ? "On the track" : "Hallway";
+  if (r) locationName = house ? r.name : r.name[0] + r.name.slice(1).toLowerCase();
+  details.innerHTML = `<button type="button" class="back"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>Everyone</button>
+    <div class="card" style="--org:${ORG[a.org]}"><div class="who"><div class="face"><img alt="${esc(a.name)} portrait" src="${portraitFor(a)}"></div><div><h2 class="n">${esc(a.name)}</h2><div class="r">${esc(a.role)}</div><div class="org"><i></i>${a.org === "LacedupBot" ? "LacedUpBot" : a.org}</div></div></div>
+    <dl class="kv"><dt>Status</dt><dd><span class="state" data-s="${esc(a.status)}">${esc(STATUS_TEXT[a.status] || a.status)}</span></dd><dt>Doing</dt><dd>${esc(a.doing || "Nothing right now")}</dd><dt>Where</dt><dd>${esc(locationName)}</dd></dl>
+    ${a.bubbleUntil > now && a.bubble !== a.doing ? `<p class="said">“${esc(a.bubble)}”</p>` : ""}
     ${(a.errorGroups || []).map(problemHTML).join("")}
-    ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">OPEN IN ${a.org === "LacedupBot" ? "LACEDUPBOT" : a.org === "HQ" ? "HQ" : "JARVIS"} ▸</a>` : ""}`;
+    ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Open in ${a.org === "LacedupBot" ? "LacedUpBot" : a.org === "HQ" ? "HQ" : "Jarvis"}</a>` : ""}</div>`;
 }
+details.addEventListener("click", (e) => { if (!e.target.closest(".back")) return; const id = selected?.id; select(null); rows.get(id)?.li.firstChild.focus(); if (!boss) overview(); });
 setInterval(() => selected && !document.getElementById("details").contains(document.activeElement) && renderInspector(), 1000);
 document.getElementById("filters").addEventListener("click", (e) => { const c = e.target.closest(".chip"); if (!c) return; filter = c.dataset.f; for (const x of document.querySelectorAll("#filters .chip")) { x.classList.toggle("on", x === c); x.setAttribute("aria-pressed", String(x === c)); }
   updateRoster();
@@ -1342,18 +1222,16 @@ document.getElementById("quality").onclick = () => { HIGH = !HIGH; applyQuality(
 document.getElementById("fit").onclick = () => { select(null); overview(); };
 document.getElementById("desks").onclick = () => {
   select(null); cam.follow = null;
-  cam.goal = { target: new THREE.Vector3(18.5, 0.45, 4), pos: new THREE.Vector3(14, 11, 16) };
+  cam.goal = house ? { target: VIEWS.desks.target.clone(), pos: VIEWS.desks.pos.clone() } : { target: new THREE.Vector3(18.5, 0.45, 4), pos: new THREE.Vector3(14, 11, 16) };
 };
-const loungeTool = document.createElement('button');
-loungeTool.id = 'lounge'; loungeTool.className = 'tool'; loungeTool.textContent = 'LOUNGE';
-loungeTool.title = 'See the human agents and their workstations';
-document.getElementById('desks').after(loungeTool);
+const loungeTool = document.getElementById("lounge");
 loungeTool.onclick = () => {
   select(null); cam.follow = null;
-  cam.goal = { target: new THREE.Vector3(17.5,.5,8.2), pos: new THREE.Vector3(17.1,7.9,18.8) };
+  cam.goal = house ? { target: VIEWS.lounge.target.clone(), pos: VIEWS.lounge.pos.clone() } : { target: new THREE.Vector3(17.5,.5,8.2), pos: new THREE.Vector3(17.1,7.9,18.8) };
 };
 // Manual navigation releases following and any preset camera animation.
 function manualNavigation() {
+  document.getElementById("navHint").hidden = true; // seen once is enough
   cam.goal = null;
   if (cam.follow) { cam.follow = null; renderInspector(); }
 }
@@ -1367,7 +1245,7 @@ function setRotate(value) {
   controls.mouseButtons.RIGHT = value ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; // the other button does the other
   controls.touches.ONE = value ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
   rotateButton.setAttribute("aria-pressed", String(value));
-  navHint.textContent = MOBILE
+  navHint.hidden = false; navHint.textContent = MOBILE
     ? `${value ? "Drag to rotate" : "Drag to move"} · Pinch to zoom · Two fingers to move`
     : `${value ? "Drag to rotate · Right-drag to move" : "Drag to move · Right-drag to rotate"} · Scroll to zoom · WASD / arrows`;
 }
@@ -1411,7 +1289,14 @@ addEventListener("blur", () => moveKeys.clear());
 // A tap selects an agent; dragging, right-clicking and multi-touch do not.
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 const activePointers = new Set();
-let downAt = null;
+let downAt = null, hovered = null;
+function personAt(e) {
+  const r = renderer.domElement.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  let best = null, bestD = 1e9;
+  for (const a of agents) { if (!a.group.visible) continue; const c = a.group.position.clone().setY(house ? .9 : .6); const d = ray.ray.distanceToPoint(c); if (d < 0.6 && d < bestD) { best = a; bestD = d; } }
+  return best;
+}
 renderer.domElement.addEventListener("pointerdown", (e) => {
   renderer.domElement.focus({ preventScroll: true });
   activePointers.add(e.pointerId);
@@ -1419,19 +1304,17 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
 });
 renderer.domElement.addEventListener("pointermove", (e) => {
   if (downAt && e.pointerId === downAt.id && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) downAt = null;
+  if (e.pointerType === "mouse" && !activePointers.size) { hovered = personAt(e); renderer.domElement.style.cursor = hovered ? "pointer" : ""; }
 });
+renderer.domElement.addEventListener("pointerleave", () => { hovered = null; });
 renderer.domElement.addEventListener("pointercancel", (e) => { activePointers.delete(e.pointerId); downAt = null; });
 renderer.domElement.addEventListener("pointerup", (e) => {
   activePointers.delete(e.pointerId);
   const tap = downAt; downAt = null;
   if (!tap || tap.id !== e.pointerId || e.button !== 0 || Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 5) return;
-  const r = renderer.domElement.getBoundingClientRect(); mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-  ray.setFromCamera(mouse, camera);
-  let best = null, bestD = 1e9;
-  for (const a of agents) { if (!a.group.visible) continue; const c = a.group.position.clone().setY(0.6); const d = ray.ray.distanceToPoint(c); if (d < 0.6 && d < bestD) { best = a; bestD = d; } }
+  const best = personAt(e);
   select(best);
   if (best) {
-    cam.goal = { zoom: 7 };
     document.querySelector('.aside-switch [data-panel="inspector"]').click();
   }
 });
@@ -1445,10 +1328,10 @@ const BOSS_KEYS = { w: "up", arrowup: "up", s: "down", arrowdown: "down", a: "le
 function enterBoss() {
   if (boss || document.getElementById("loading")) return;
   const body = makeBody("lead"), group = new THREE.Group(); group.add(body.model); world.add(group);
-  const [x, z] = [[17, 9], [17, 6], [15, 9], [11, 18]].find(([cx, cz]) => !blocked[cz][cx]) || [11, 18]; // the workfloor aisle
+  const { x, z } = SPOTS.boss; // the workfloor aisle
   group.position.set(x + 0.5, 0, z + 0.5); group.rotation.y = Math.PI;
   let el = null;
-  if (!skyline) {
+  if (!house) {
     el = document.createElement("div"); el.className = "lbl";
     el.innerHTML = `<div class="name">You · Boss</div>`; labelsEl.appendChild(el);
   }
@@ -1479,8 +1362,8 @@ function updateBoss(dt) {
   if (move) { const step = move * dt * (move > 0 ? 2.6 : 1.6), next = walkStep(p, fx * step, fz * step, canStep); p.x = next.x; p.z = next.z; }
   play(actor, move ? "walk" : "idle"); if (!reducedMotion) actor.body.mixer.update(dt);
   const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 6);
-  camera.position.lerp(v3.set(p.x - fx * 3.2, 3.1, p.z - fz * 3.2), k);
-  controls.target.lerp(v3.set(p.x + fx * 0.8, 0.85, p.z + fz * 0.8), k);
+  camera.position.lerp(v3.set(p.x - fx * 3.4, house ? 2.7 : 3.1, p.z - fz * 3.4), k);
+  controls.target.lerp(v3.set(p.x + fx * 0.8, house ? 1.25 : .85, p.z + fz * 0.8), k);
   camera.lookAt(controls.target); camera.updateMatrixWorld();
   if (actor.el) {
     const r = renderer.domElement.getBoundingClientRect(); v3.copy(p).setY(1.3).project(camera);
@@ -1488,8 +1371,9 @@ function updateBoss(dt) {
   }
   // only desks in the same room, so E never reaches through a wall
   const [cx, cz] = cellOf(actor);
+  const room = (id) => (house && id === "hall" ? "bullpen" : id); // Track House's desks stand on the open floor
   const workers = agents.filter(a => a.group.visible && a.group.position.x < W).map(a => ({ agent: a, desk: SEATS[a.deskId || a.homeSeat || a.seatId] || a.group.position }))
-    .filter(w => zone[Math.floor(w.desk.z)]?.[Math.floor(w.desk.x)] === zone[cz][cx] && (zone[cz][cx] !== "lounge" || (w.desk.x >= NOOK.x) === (cx >= NOOK.x)));
+    .filter(w => room(zone[Math.floor(w.desk.z)]?.[Math.floor(w.desk.x)]) === room(zone[cz][cx]) && (!NOOK || zone[cz][cx] !== "lounge" || (w.desk.x >= NOOK.x) === (cx >= NOOK.x)));
   boss.near = nearestDeskWorker(p, workers)?.agent || null;
   const prompt = boss.near ? `Press E to inspect ${boss.near.name}` : "";
   if (bossPrompt.textContent !== prompt) bossPrompt.textContent = prompt;
@@ -1560,8 +1444,8 @@ function desired(feed) {
   const ship = feed.ships.find((s) => s.status === "running");
   put("shipper", { name: "Ship", org: "HQ", role: "Ships to Live, rolls back on trouble", look: "shipper", seat: "ship", status: ship ? "working" : "idle", doing: ship ? `${ship.kind === "undo" ? "Undoing a ship of" : ship.kind === "update" ? "Updating" : "Shipping"} ${ship.appName}` : null, icon: "🚀", link: ship ? appLink(ship.appId) : hq, permanent: true });
   const backing = feed.backup?.running;
-  put("janitor", { name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", seat: backing ? "vault" : null, at: { x: 10, z: 12 }, status: backing ? "working" : "idle", doing: backing ? "Encrypting a backup" : feed.backup?.lastAt ? `Last backup ${new Date(feed.backup.lastAt).toLocaleString([], { hour: "numeric", minute: "2-digit", weekday: "short" })}` : null, carry: !!backing, icon: "🔒", permanent: true });
-  put("courier", { name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: { x: 11, z: 22 }, status: "idle", doing: null, icon: "✉", permanent: true });
+  put("janitor", { name: "Backup", org: "HQ", role: "Nightly encrypted backup", look: "janitor", seat: backing ? "vault" : null, at: SPOTS.janitor, status: backing ? "working" : "idle", doing: backing ? "Encrypting a backup" : feed.backup?.lastAt ? `Last backup ${new Date(feed.backup.lastAt).toLocaleString([], { hour: "numeric", minute: "2-digit", weekday: "short" })}` : null, carry: !!backing, icon: "🔒", permanent: true });
+  put("courier", { name: "GitHub sync", org: "HQ", role: "Keeps Live and GitHub in step", look: "courier", at: SPOTS.courier, status: "idle", doing: null, icon: "✉", permanent: true });
 
   // crews: the lead in the war room, the parts at the desks, carrying their work back when merged
   const partOf = new Map();
@@ -1679,7 +1563,7 @@ function liveApply(feed) {
     const bot = [...LIVE.agents.entries()].find(([k, a]) => k.startsWith("bot:") && a.name.toLowerCase() === h.bot.toLowerCase())?.[1];
     const j = LIVE.agents.get("jarvis"); if (bot && j) { beam(j, bot, ORG.Jarvis, 3); say(j, `${h.bot}, ${short(h.text, 26)}`, 4, "💬"); }
   }
-  for (const a of agents) { const k = `${a.id}:${a.status === "waiting"}`; if (a.status === "waiting" && !LIVE.seen.waits.has(k) && !first) toast(`🔔 ${a.name} needs you: ${short(a.doing, 50)}`); if (a.status === "waiting") LIVE.seen.waits.add(k); else LIVE.seen.waits.delete(`${a.id}:true`); }
+  for (const a of agents) { const k = `${a.id}:${a.status === "waiting"}`; if (a.status === "waiting" && !LIVE.seen.waits.has(k) && !first) toast(`${a.name} needs you: ${short(a.doing, 50)}`); if (a.status === "waiting") LIVE.seen.waits.add(k); else LIVE.seen.waits.delete(`${a.id}:true`); }
   // the activity feed, newest at the top
   const fresh = feed.activity.filter((x) => !LIVE.seen.acts.has(x.id)).reverse();
   for (const x of fresh) { LIVE.seen.acts.add(x.id); log(x.type.startsWith("agent") ? "Agents" : "HQ", `${x.appName ? `<b>${esc(x.appName)}</b> · ` : ""}${esc(x.summary)}`, x.at); }
@@ -1704,19 +1588,19 @@ function acceptLiveFeed(feed) {
     for (const a of [...agents]) removeAgent(a);
     LIVE.agents.clear(); feedElClear(); DEMO = false;
   }
-  liveApply(feed); LIVE.fails = 0; setMode("LIVE · HQ", "#4ade80");
+  liveApply(feed); LIVE.fails = 0; setMode("Live from HQ", "live");
 }
 function feedElClear() { document.getElementById("feed").replaceChildren(); }
 function liveUnavailable() {
   LIVE.fails++;
   LIVE.health = appHealth([], true);
   if (!DEMO) {
-    setMode("RECONNECTING · LAST KNOWN DATA", "#fbbf24");
+    setMode("Reconnecting, last known data", "stale");
     setStatus(CAST.guard, LIVE.health.status, LIVE.health.text);
     if (CAST.guard) say(CAST.guard, LIVE.health.text, 4, "⚠");
   }
 }
-function setMode(text, color) { const m = document.getElementById("mode"); m.textContent = text; m.style.background = color; const mobile = document.getElementById("mobileMode"); mobile.textContent = text; mobile.style.background = color; }
+function setMode(text, state) { const m = document.getElementById("mode"); m.textContent = text; m.dataset.state = state; }
 // idle agents now and then fetch a coffee, so the office never looks frozen
 setInterval(() => {
   if (DEMO) return;
@@ -1865,7 +1749,7 @@ function tick(dt) {
   if (DEMO) while (scriptIdx < SCRIPT.length && SCRIPT[scriptIdx][0] <= st) SCRIPT[scriptIdx++][1]();
   for (let i = later.length - 1; i >= 0; i--) if (later[i].at <= now) { const f = later[i].fn; later.splice(i, 1); f(); }
   if (DEMO && st > 95) { loopStart = now; scriptIdx = 0; resetCast(); log("HQ", "<i>(the sample day starts over)</i>"); }
-  const gd = CAST.guard; if (!reducedMotion && gd && gd.mode !== "walk" && Math.random() < dt * 0.06) goTo(gd, pick([{ x: 10, z: 13 }, { x: 4, z: 6 }, { x: 20, z: 6 }, "guard", "guard"]), (a) => { if (a.mode !== "sit") say(a, DEMO ? "Sample day · 3 apps running" : LIVE.health.text, 2.5, "🛡"); });
+  const gd = CAST.guard; if (!reducedMotion && gd && gd.mode !== "walk" && Math.random() < dt * 0.06) goTo(gd, pick([...SPOTS.patrol, "guard", "guard"]), (a) => { if (a.mode !== "sit") say(a, DEMO ? "Sample day · 3 apps running" : LIVE.health.text, 2.5, "🛡"); });
   stepAgents(dt); updateBursts(dt);
 }
 function animateCampus(dt) {
@@ -1878,18 +1762,32 @@ function animateCampus(dt) {
   if (tvScreen.mesh) { if (!tvScreen.tex) { const c = Object.assign(document.createElement("canvas"), { width: 256, height: 144 }); tvScreen.c = c; tvScreen.tex = new THREE.CanvasTexture(c); tvScreen.tex.colorSpace = THREE.SRGBColorSpace; tvScreen.mesh.material.emissiveMap = tvScreen.tex; tvScreen.mesh.material.needsUpdate = true; }
     if (Math.floor(now * 2) !== tvScreen.f) { tvScreen.f = Math.floor(now * 2); const g = tvScreen.c.getContext("2d"); g.fillStyle = "#0f2747"; g.fillRect(0, 0, 256, 144); g.font = "26px Silkscreen"; g.fillStyle = "#93c5fd"; g.fillText(`SHIPS TODAY ${shipsToday}`, 18, 52); g.fillStyle = DEMO || LIVE.health.status === "working" ? "#4ade80" : LIVE.health.status === "error" ? "#f87171" : "#fbbf24"; g.fillText(DEMO ? "SAMPLE · 3/3 UP" : short(LIVE.health.text, 20), 18, 100); tvScreen.tex.needsUpdate = true; } }
 }
+// What the scoreboard, briefing wall and race control show: the same facts as the page around them.
+let paintedAt = -9;
+const seatOf = (a) => (a.mode === "walk" ? null : a.seatId);
+function houseFacts() {
+  const waiting = agents.filter((a) => a.status === "waiting"), lead = agents.find((a) => a.look === "lead"), shipping = agents.find((a) => a.look === "shipper" && a.status === "working");
+  const lone = agents.find((a) => a.org === "HQ" && a.status === "working" && a.seatId?.startsWith("b1"));
+  return {
+    working: agents.filter((a) => a.status === "working" || a.status === "thinking").length, waiting: waiting.length, total: agents.length, ships: shipsToday,
+    note: DEMO ? "Sample day" : LIVE.fails ? "Reconnecting" : "Live from HQ",
+    brief: lead ? lead.doing || "Crew planning" : shipping ? shipping.doing : lone ? lone.doing || lone.name : "No crew running", briefNote: lead ? lead.role : lone ? lone.role : "Start one in HQ",
+    stage: shipping ? 4 : lead ? { thinking: 0, waiting: 0, working: 1, done: 3 }[lead.status] ?? 1 : lone ? 1 : -1,
+    healthy: DEMO ? "working" : LIVE.health.status, health: DEMO ? "Sample · 3 apps running" : LIVE.health.text,
+  };
+}
 function animateScene(dt) {
   updateBeams();
-  if (!skyline) animateCampus(dt);
-  else if (skyline.orrery && !reducedMotion) skyline.orrery.rotateY(dt * .24);
+  if (!house) animateCampus(dt);
+  else { animateHouse(house, dt, now, reducedMotion); if (now - paintedAt > .3) { paintedAt = now; paintScreens(house, { agents, seatOf, facts: houseFacts(), now, still: reducedMotion }); } }
   // flash
   const fk = reducedMotion ? 10 : now - flashAt; flashLight.intensity = fk < 0.35 ? (1 - fk / 0.35) * 25 : 0;
   for (const m of softboxes) m.emissiveIntensity = fk < 0.35 ? 4 : 0.9;
   // rocket
   if (rocket.group) {
     const k = reducedMotion ? 5 : rocket.born ? now - rocket.born : -1;
-    if (k >= 0 && k < 5) { rocket.flame.visible = k > 0.4; rocket.flame.scale.y = 0.8 + Math.random() * 0.5; rocket.light.intensity = k > 0.4 ? 8 : 0; rocket.group.position.y = 0.15 + (k > 1 ? Math.pow(k - 1, 2.2) * 2.2 : Math.sin(k * 80) * 0.01); if (k > 0.5 && Math.random() < 0.5) sparkle(rocket.group.position.clone().setY(rocket.group.position.y - 0.6), "#fb923c", 4); }
-    else if (k >= 5) { rocket.born = 0; rocket.group.position.y = 0.15; rocket.flame.visible = false; rocket.light.intensity = 0; }
+    if (k >= 0 && k < 5) { rocket.flame.visible = k > 0.4; rocket.flame.scale.y = 0.8 + Math.random() * 0.5; rocket.light.intensity = k > 0.4 ? 8 : 0; rocket.group.position.y = padTop + (k > 1 ? Math.pow(k - 1, 2.2) * 2.2 : Math.sin(k * 80) * 0.01); if (k > 0.5 && Math.random() < 0.5) sparkle(rocket.group.position.clone().setY(rocket.group.position.y - 0.6), "#fb923c", 4); }
+    else if (k >= 5) { rocket.born = 0; rocket.group.position.y = padTop; rocket.flame.visible = false; rocket.light.intensity = 0; }
   }
   for (const a of agents) {
     if (a.alarm) { a.alarm.group.visible = a.group.visible; animateAlarm(a); }
@@ -1907,11 +1805,11 @@ function updateCamera(dt) {
   }
   if (cam.follow && agents.includes(cam.follow)) {
     const p = cam.follow.group.position;
-    const delta = v3.set(p.x, 0.4, p.z).sub(controls.target).multiplyScalar((reducedMotion ? 1 : Math.min(1, dt * 4)));
+    const delta = v3.set(p.x, house ? cam.follow.mode === "sit" ? .85 : 1.05 : 0.4, p.z).sub(controls.target).multiplyScalar((reducedMotion ? 1 : Math.min(1, dt * 4)));
     controls.target.add(delta); camera.position.add(delta);
   }
   if (cam.goal) {
-    if (cam.goal.zoom) { const dir = camera.position.clone().sub(controls.target); const want = cam.goal.zoom; const len = dir.length(); dir.setLength(len + (want - len) * (reducedMotion ? 1 : Math.min(1, dt * 3))); camera.position.copy(controls.target).add(dir); if (Math.abs(len - want) < 0.05) cam.goal = null; }
+    if (cam.goal.zoom) { const dir = camera.position.clone().sub(controls.target); const want = cam.goal.zoom; const len = dir.length(); const swing = cam.goal.dir; if (swing) dir.normalize().lerp(swing, reducedMotion ? 1 : Math.min(1, dt * 3)); dir.setLength(len + (want - len) * (reducedMotion ? 1 : Math.min(1, dt * 3))); camera.position.copy(controls.target).add(dir); if (Math.abs(len - want) < 0.05 && !(swing && dir.normalize().distanceTo(swing) > .02)) cam.goal = null; }
     else { controls.target.lerp(cam.goal.target, (reducedMotion ? 1 : Math.min(1, dt * 3))); camera.position.lerp(cam.goal.pos, (reducedMotion ? 1 : Math.min(1, dt * 3))); if (camera.position.distanceTo(cam.goal.pos) < 0.05) cam.goal = null; }
   }
   controls.update();
@@ -1926,27 +1824,33 @@ function updateLabels() {
     room.sign.style.transform = `translate(${(v3.x+1)*r.width/2}px, ${(1-v3.y)*r.height/2}px) translate(-50%,-100%)`;
   }
   for (const a of agents) {
-    v3.copy(a.group.position).setY(a.mode === "sit" ? 1.0 : 1.3).project(camera);
+    if (house) { a.body.head ||= a.body.model.getObjectByName("head"); a.body.head.getWorldPosition(v3).y += .29; } // just above the hair, seated or standing
+    else v3.copy(a.group.position).setY(a.mode === "sit" ? 1.0 : 1.3);
+    v3.project(camera);
     const vis = v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1;
     a.el.style.display = vis ? "" : "none"; if (!vis) continue;
     a.el.style.transform = `translate(${((v3.x + 1) / 2) * r.width}px, ${((1 - v3.y) / 2) * r.height}px) translate(-50%,-100%)`;
     a.el.classList.toggle("dim", filter !== "all" && a.org !== filter);
-    const name = a.el.querySelector(".name"); name.style.display = dist > 34 && a.org !== 'Agents' && a !== selected && a.status === "idle" ? "none" : "";
+    // The view stays clear: a bib appears on whoever needs you, is selected or is under the pointer.
+    const loud = a.status === "waiting" || a.status === "error", near = a === selected || a === hovered;
+    a.el.dataset.s = a.status; a.el.classList.toggle("top", loud || near);
+    a.el.querySelector(".name").style.display = loud || near ? "" : "none";
     const b = a.el.querySelector(".bub"); if (b.style.display !== "none" && now > a.bubbleUntil) b.style.display = "none";
+    b.style.visibility = near || dist < 16 ? "" : "hidden";
     const ban = a.el.querySelector(".ban"); if (ban.style.display !== "none" && now > a.bannerUntil) ban.style.display = "none";
-    name.style.outline = a === selected ? "2px solid #ffe36b" : "";
   }
 }
+let oddFrame = false;
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   tick(dt); animateScene(dt); updateCamera(dt);
-  if (skyline) {
-    // Portrait framing moves the eye much farther back. Haze starts beyond the office.
-    scene.fog.near = camera.position.distanceTo(controls.target) + 19;
-    scene.fog.far = scene.fog.near + skyline.hazeDepth;
-    sun.shadow.needsUpdate = true;
+  if (house) {
+    hazeHouse(house, scene, camera, controls.target);
+    // Shadows and the pool's reflection take turns: each still moves at half the frame rate.
+    if (oddFrame = !oddFrame) sun.shadow.needsUpdate = true; else house.pool.next();
     if (gtao.enabled) gtao.camera.copy(camera, false).layers.set(0);
-  } else updateLabels();
+  }
+  updateLabels();
   securityViews?.update(now,camera);
   composer.render();
   requestAnimationFrame(frame);
@@ -1957,25 +1861,15 @@ function frame() {
 // =============================================================================================
 (async () => {
   const cfg = await fetch("/api/office-config").then((r) => r.json()).catch(() => ({}));
-  if (!cfg.syntyReady) {
-    document.getElementById("loading").textContent = "The licensed 3D character models are unavailable on this host.";
+  if (!house && !cfg.syntyReady) {
+    opening("The office models are unavailable on this host.");
     return;
   }
-  skyline = await loadSkyline(q);
-  try { await loadAll(); } catch (e) { document.getElementById("loading").textContent = "COULDN'T LOAD THE MODELS: " + e.message; return; }
-  if (skyline) {
-    world.add(skyline.root);
-    addSkylineLights();
-    const names = {
-      war: "Briefing room", exec: "Executive office", studio: "Sound studio", server: "Server room",
-      break: "Espresso bar", lobby: "HQ reception", lounge: "Hologram lounge", bullpen: "Workfloor",
-    };
-    ROOMS = CAMPUS_ROOMS.map(room => ({ ...room, name: names[room.id] }));
-    loungeTool.title = "See the lounge’s hologram table and agent seating";
-    document.documentElement.classList.add("skyline");
-    agentPicker.hidden = false;
-    document.querySelector(".tools").prepend(document.getElementById("mode"));
-    configureSkylineLighting({ scene, camera, gtao, sun, bounceLights });
+  try { await loadAll(); } catch (e) { opening("The office couldn't load: " + e.message); return; }
+  if (house) {
+    installHouse(house, { scene, renderer, camera, gtao, sun, hemi });
+    document.documentElement.classList.add("house");
+    await document.fonts.load("800 40px Archivo").catch(() => {});
   } else {
     await document.fonts.ready;
     buildShell(); furnish();
@@ -1983,11 +1877,13 @@ function frame() {
     refineInterior({ world, topOf, place, ROOMS, DESKS });
     buildCampus({ THREE, world, place, fit, mergeGeometries, std, W, D, entrance: ENTRANCE });
     batchDetails(); addRoomLights();
-    if (q.get("bake") === "export") { window.__bake = await bakeExport(); document.getElementById("loading").textContent = "EXPORTED FOR BLENDER: " + JSON.stringify(window.__bake); return; }
+    if (q.get("bake") === "export") { window.__bake = await bakeExport(); opening("EXPORTED FOR BLENDER: " + JSON.stringify(window.__bake)); return; }
     await useBaked().catch((e) => console.warn("baked lighting not used:", e));
   }
-  rocket.group = buildRocket(); rocket.group.scale.setScalar(0.7); rocket.group.position.set(7.8, 0.15, 4.8); world.add(rocket.group);
+  rocket.group = buildRocket(); rocket.group.scale.setScalar(house ? 1.05 : .7); rocket.group.position.set(PAD.x, padTop, PAD.z); world.add(rocket.group);
+  if (house) rocket.group.traverse((o) => { if (o.isMesh) house.receive(o.material); });
   setNight(night); applyQuality();
+  if (house) { paintScreens(house, { agents, seatOf, facts: houseFacts(), now, still: true }); captureHouse(house, { scene, renderer, sun, bloom }, night, skyNow); }
   new ResizeObserver(resize).observe(view);
   if (autoSky) setAutoSky(true);
   renderInspector();
@@ -1999,7 +1895,7 @@ function frame() {
   }
   if (DEMO) {
     resetCast();
-    setMode(explicitDemo || !LIVE.hq ? "DEMO · SAMPLE DAY" : "DEMO · RETRYING HQ", "#ffe36b");
+    setMode(explicitDemo || !LIVE.hq ? "Sample day" : "Sample day, trying HQ", "sample");
     log("HQ", explicitDemo || !LIVE.hq ? "Showing a <b>sample day</b>" : "Showing a <b>sample day</b> while reconnecting to HQ");
   }
   if (LIVE.hq && !explicitDemo) {
@@ -2007,14 +1903,14 @@ function frame() {
     const firstPoll = setTimeout(() => poller.start(), 3000);
     addEventListener("pagehide", () => { clearTimeout(firstPoll); poller.stop(); }, { once: true });
   }
-  if (!skyline) { securityViews = new SecurityViews(renderer,scene,cctv); securityViews.enabled = HIGH; }
+  if (!house) { securityViews = new SecurityViews(renderer,scene,cctv); securityViews.enabled = HIGH; }
   overview();
   camera.position.copy(HOME.pos); controls.target.copy(HOME.target); controls.update();
   const ff = Number(q.get("t")) || 0; for (let s = 0; s < ff; s += 1 / 30) tick(1 / 30);
   if (q.get("look")) { const v = q.get("look").split(",").map(Number); camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); cam.goal = null; }
-  if (q.get("follow") && CAST[q.get("follow")]) { select(CAST[q.get("follow")]); cam.goal = { zoom: 7 }; }
+  if (q.get("follow") && CAST[q.get("follow")]) { select(CAST[q.get("follow")]); }
   if (q.get('view') === 'lounge') loungeTool.click();
-  window.__office = { get reducedMotion() { return reducedMotion; }, agents, CAST, LIVE, ROOMS, camera, controls, renderer, composer, scene, overview, select, MODELS, BAKED, skyline, SEATS, blocked, rocket }; // for debugging from the browser console
+  window.__office = { get reducedMotion() { return reducedMotion; }, agents, CAST, LIVE, ROOMS, camera, controls, renderer, composer, scene, overview, select, MODELS, BAKED, house, plan, SEATS, blocked, rocket }; // for debugging from the browser console
   document.getElementById("loading").remove();
   clock.getDelta(); frame();
 })();

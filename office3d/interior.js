@@ -51,7 +51,7 @@ export function typeAtDesk(THREE, agent, time) {
   if (!body.typingArms) {
     const bones = new Map(); body.model.traverse(o => { if (o.isBone) bones.set(o.name,o); });
     body.typingArms = ['L','R'].map(side => ({
-      upper: bones.get('UpperArm_'+side), elbow: bones.get('lowerarm_'+side.toLowerCase()), hand: bones.get('Hand_'+side), side: side === 'L' ? 1 : -1,
+      index: bones.get('index_01_'+side.toLowerCase()), pinky: bones.get('pinky_01_'+side.toLowerCase()), upper: bones.get('UpperArm_'+side), elbow: bones.get('lowerarm_'+side.toLowerCase()), hand: bones.get('Hand_'+side), side: side === 'L' ? 1 : -1,
     })).filter(a => a.upper && a.elbow && a.hand);
   }
   const position = bone => bone.getWorldPosition(new THREE.Vector3());
@@ -66,7 +66,7 @@ export function typeAtDesk(THREE, agent, time) {
   for (const arm of body.typingArms) {
     const shoulder = position(arm.upper), elbow = position(arm.elbow), hand = position(arm.hand);
     const l1 = shoulder.distanceTo(elbow), l2 = elbow.distanceTo(hand);
-    const target = agent.group.localToWorld(new THREE.Vector3(arm.side*.17,.79 + Math.sin(time*12+arm.side)*.008,.45));
+    const target = agent.group.localToWorld(arm.pinky ? new THREE.Vector3(arm.side*.12,.81 + Math.sin(time*12+arm.side)*.006,.41) : new THREE.Vector3(arm.side*.17,.79 + Math.sin(time*12+arm.side)*.008,.45));
     const axis = target.clone().sub(shoulder), distance = Math.min(l1+l2-.003,Math.max(Math.abs(l1-l2)+.003,axis.length())); axis.normalize();
     target.copy(shoulder).addScaledVector(axis,distance);
     const pole = agent.group.localToWorld(new THREE.Vector3(arm.side*.35,.75,.15)).sub(shoulder);
@@ -75,6 +75,15 @@ export function typeAtDesk(THREE, agent, time) {
     const bend = Math.sqrt(Math.max(0,l1*l1-along*along));
     const desiredElbow = shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,bend);
     pointBone(arm.upper,arm.elbow,desiredElbow); pointBone(arm.elbow,arm.hand,target);
+    // Hands with separate fingers lie flat over the keys: knuckles ahead, thumbs towards each other.
+    if (arm.pinky && arm.index) {
+      const frame = (ahead, across) => { const z = ahead.clone().normalize(), y = z.clone().cross(across).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); };
+      const wrist = position(arm.hand), index = position(arm.index), pinky = position(arm.pinky), facing = agent.group.getWorldQuaternion(new THREE.Quaternion());
+      const now = frame(index.clone().add(pinky).multiplyScalar(.5).sub(wrist), index.clone().sub(pinky));
+      const want = frame(new THREE.Vector3(-arm.side*.18,-.16,1).applyQuaternion(facing), new THREE.Vector3(-arm.side,0,0).applyQuaternion(facing));
+      const world = arm.hand.getWorldQuaternion(new THREE.Quaternion()).premultiply(want.multiply(now.invert()));
+      arm.hand.quaternion.copy(arm.hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)); arm.hand.updateMatrixWorld(true);
+    }
   }
 }
 

@@ -24,6 +24,15 @@ export const UAL_TO_SYNTY = {
   finger_01_r: "DEF-f_middle.01.R", finger_02_r: "DEF-f_middle.02.R", finger_03_r: "DEF-f_middle.03.R",
 };
 
+// The Track House crew keeps all four fingers and the thumb.
+const FINGERS = { thumb: "thumb", index: "f_index", middle: "f_middle", ring: "f_ring", pinky: "f_pinky" };
+export const UAL_TO_CREW = {
+  ...UAL_BODY,
+  ...Object.fromEntries(Object.entries(FINGERS).flatMap(([ours, theirs]) => [1, 2, 3].flatMap((n) => ["l", "r"].map((side) => [`${ours}_0${n}_${side}`, `DEF-${theirs}.0${n}.${side.toUpperCase()}`])))),
+};
+
+export const CREW_LIMBS = ["l", "r"].flatMap((s) => { const S = s.toUpperCase(); return [[`UpperArm_${S}`, `lowerarm_${s}`], [`lowerarm_${s}`, `Hand_${S}`], [`Thigh_${S}`, `calf_${s}`], [`calf_${s}`, `Foot_${S}`]]; });
+
 const findBones = (root) => { const m = new Map(); root.traverse((o) => { if (o.isBone) m.set(o.name, o); }); return m; };
 
 /**
@@ -65,7 +74,15 @@ export function retargetClips(target, source, sourceClips, opts) {
   source.updateMatrixWorld(true);
   const sRestW = new Map(pairs.map((p) => [p.s, p.s.getWorldQuaternion(new THREE.Quaternion())]));
   const sHip = sBones.get(sName(names[hipName])), sHipRest = sHip.getWorldPosition(new THREE.Vector3());
+  const aimed = new Map((opts.limbs || []).map(([bone, child]) => { const [a, b] = [bone, child].map((n) => sBones.get(sName(names[n])).getWorldPosition(new THREE.Vector3())); return [bone, b.sub(a).normalize()]; }));
   if (restAction) restAction.stop();
+  // Two rigs rarely rest with their limbs at the same angle. Turning the target's rest pose onto the
+  // source's first makes every limb point exactly where the animator pointed it.
+  if (opts.limbs) for (const [bone, child] of opts.limbs) {
+    const aim = (b, c) => c.getWorldPosition(new THREE.Vector3()).sub(b.getWorldPosition(new THREE.Vector3())).normalize();
+    const b = tBones.get(bone), c = tBones.get(child), from = aim(b, c), to = aimed.get(bone);
+    tRestW.get(b).premultiply(new THREE.Quaternion().setFromUnitVectors(from, to));
+  }
   const ratio = tHipRest.y / Math.max(1e-6, sHipRest.y);
 
   const out = new Map();
@@ -86,6 +103,8 @@ export function retargetClips(target, source, sourceClips, opts) {
         if (!p) { b.quaternion.copy(restLocal.get(b).q); b.position.copy(restLocal.get(b).p); b.updateMatrixWorld(true); continue; }
         // world rotation: (source now) * (source rest)^-1 * (target rest)
         p.s.getWorldQuaternion(q).multiply(sRestW.get(p.s).clone().invert()).multiply(tRestW.get(b));
+        const ease = opts.ease?.(clip.name, b.name) || 0;  // some of a pose can be eased back towards standing at rest
+        if (ease) q.slerp(tRestW.get(b), ease);
         b.parent.getWorldQuaternion(pw);
         b.quaternion.copy(pw.invert().multiply(q));
         if (b === tHip) {

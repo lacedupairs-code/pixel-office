@@ -1,24 +1,17 @@
 # Pixel Office
 
-## Detailed 3D office
+## The 3D office: Track House
 
-The main view loads Skyline, a high-rise office with an animated Blender crew driven by the live HQ/Jarvis/LacedupBot feed. Skyline and the original eight-room campus share the `campus-8` seats, paths and controls. Open `/?campus=1` for the original campus, which also loads if Skyline is unavailable. Only the original campus uses baked lighting.
+The main view is Track House, a sneaker company's glass pavilion inside a running track, with a crew of 18 people driven by the live HQ/Jarvis/LacedupBot feed. Everything it needs is in `office3d/`; no licensed files are used. The original eight-room Synty campus is the stand-in: it loads if the house files are missing, or with `/?campus=1`. `/?demo=1` shows a sample day.
 
-### Skyline lighting
+- `track-layout.mjs`: rooms, seats, walls and routes. Seat IDs match the campus, so the feed works with both.
+- `house.mjs`: loads the building, applies its baked light, and runs the screens, pool, sky and quality levels.
+- `people.mjs`: loads one GLB per person and shares one set of animations between them.
+- `office.css`: the interface. It is styled as a shoebox label; people wear race-bib name tags only when they need you, are selected, or are under the pointer.
 
-Day uses a neutral side light, cool sky fill and warm reflected light. Night brings up the desk and room lights, window colors and architectural strips while reducing visibility in the distant city. **AUTO SKY** follows local time. It defaults off and choosing Day or Night turns it off.
+Bounced light is baked for day and night and blended, so **Real time** follows the clock smoothly. The sun and its shadows are live. **High detail** adds contact shadows, bloom, smoothing and the pool's mirror; phones start without it.
 
-Both quality levels use one directional shadow map and four local point lights. High adds three area lights, contact shadows, subtle bloom and SMAA. The contact shadow camera excludes glass and the city on layer 1. The composer works in linear HDR until the final OutputPass applies ACES and converts to sRGB. Glass reflects the existing filtered room environment without a refraction render.
-
-For a replacement `office3d/assets/skyline.glb`, keep the floor scale and pivot, embed textures, and bump the stable `?v=` value in `office3d/skyline.mjs`. Express serves `/office` with revalidation. The version gives a changed binary a fresh cache key. Use `City`-prefixed towers with `Night0` through `Night3` windows, `Crystal` for panes, `BeaconIce` and `BeaconGold` for accents, and `Cove` for warm strips. Older exports without strips still load.
-
-Run `node --test tests/skyline.test.mjs` for the lighting and framing checks. Compare `/?demo=1&night=0&q=high` and `/?demo=1&night=1&q=low` at Overview and Desks. Check for shadows under chairs, legible faces, transparent panes and distinct window lights. The browser checks below can save captures to an existing `OFFICE_SCREENSHOT_DIR`.
-
-### Skyline crew
-
-Replace `office3d/assets/crew.glb` with a self-contained export and bump `?v=` in `office3d/crew.mjs`. Keep the 18 `Crew_` names, common rig and floor origin. The office and inspector use the same vertex colors (`COLOR_0`) and shared Blender materials, including `Crew textile`, `Crew skin`, `Crew hair`, `Crew metal` and `Crew eye`. Portraits use fixed lighting and frame the posed hair or hat.
-
-Run `node --test tests/crew.test.mjs` and the browser checks below. Select Hermes in `/?demo=1` to compare the close-up with the portrait. Use `/?demo=1&crew=legacy` to check the licensed character fallback without changing the office.
+To change the building, people or light, see `office3d/bake/track/README.md`, then bump `VERSION` in `house.mjs` or `people.mjs` so browsers fetch the new files.
 
 ### Original campus
 
@@ -30,7 +23,7 @@ The left wing holds the Boardroom, Executive office, Studio, and Server & Arcade
 
 Synty assets stay in the ignored `private-assets/synty/{fbx,characters,textures}` directories, or the directory configured with `SYNTY_DIR`. They are licensed to the owner and must not be committed. The classic 2D office and its layout editor remain accessible at `/classic/`.
 
-To verify the 3D scene, start the app with its private assets, then run `npm run test:office`. Set `OFFICE_TEST_URL` if it is not at `http://localhost:7012`, and `OFFICE_TEST_BROWSER` to choose a Playwright browser channel (default: `msedge`). Checks cover human rigs, portraits, all eight rooms, lighting, filters, camera controls, mobile overflow, and fixture-based live unknown-agent/bot routing. They do not create real agent jobs.
+Run `npm test` for the plan, model, people and feed checks. For the browser checks, start the app and run `npm run test:office`. Name scenarios to run only those: `node tests/office3d-browser.cjs live phone`. Set `OFFICE_TEST_URL` if the app is not at `http://localhost:7012`, `OFFICE_TEST_BROWSER` to choose a Playwright browser channel (default: `msedge`), and `OFFICE_SCREENSHOT_DIR` to keep screenshots. They use fixtures and never create real agent jobs. The campus scenario is skipped without the Synty files.
 
 Pixel Office is a standalone web app that visualizes OpenClaw agents as animated pixel-art coworkers in a virtual office.
 
@@ -63,9 +56,9 @@ Pixel Office now includes:
 - Drag with the mouse or one finger to move around the floor.
 - Scroll or pinch to zoom toward the pointer; use the **+ / −** buttons for stepped zoom.
 - Use the direction buttons, or click the scene and hold **WASD / arrow keys**, to move the view.
-- Enable **Rotate** to rotate by dragging, or use right-drag with the mouse.
-- Choose **Overview** or press **Home** while the scene is focused to reset the camera.
-- Click an agent to follow them. Moving or zooming manually releases following while keeping that agent selected.
+- Turn on the rotate button to rotate by dragging, or use right-drag with the mouse.
+- Choose **Building** or press **Home** while the scene is focused to reset the camera.
+- Click a person, in the scene or in the People list, to follow them. **Need you** jumps to whoever is waiting. Moving or zooming manually releases following while keeping that agent selected.
 
 ## Using With OpenClaw
 

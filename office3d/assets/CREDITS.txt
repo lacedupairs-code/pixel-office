@@ -2,5 +2,18 @@ Agent Office 3D assets in this folder (all CC0, free to share):
 - robot.glb: RobotExpressive by Tomas Laulhe (Quaternius), modified by Don McCurdy, CC0 1.0 (three.js examples).
 - AnimationLibrary_Godot_Standard.*: Universal Animation Library (Standard) by Quaternius, CC0 1.0.
 
-The office furniture and people are Synty POLYGON Office, licensed to the owner. Those files are NOT in this repo:
+
+Track House (house/, people/; sources and build steps in office3d/bake/track):
+- Furniture, plants, rocks and surface textures: Poly Haven (polyhaven.com), CC0 1.0. Dyed and resized.
+- Bodies, faces, skins and most clothes: MakeHuman / MPFB (makehumancommunity.org) system assets, CC0 1.0.
+- Clothes, glasses and skins by MargaretToigo, namuhekam, Cortu, spamrakuen, CutOff3D, OnlyTheGhosts: CC0 1.0.
+- Used under CC BY (creativecommons.org/licenses/by/4.0; punkduck's shoes 3.0), recoloured, simplified and re-posed:
+    punkduck: tennis shoes, running shoes, comfortable sneakers, Alpha 7 curly hair
+    culturalibre: sneakers (original by yanix); also on the display wall
+    Elvaerwyn: braided rows, Maxwell hair
+    O4saken: Chinese bob hair (listed by punkduck)
+    Mindfront: male oxford shoes
+- fonts/archivo.woff2: Archivo by Omnibus-Type, SIL Open Font License 1.1 (openfontlicense.org).
+
+The licensed stand-in campus and its people are Synty POLYGON Office, licensed to the owner. Those files are NOT in this repo:
 they live only on the host (private-assets/synty, or SYNTY_DIR) and are served from there.
