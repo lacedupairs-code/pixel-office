@@ -11,6 +11,13 @@
 <script>
 // Day or night is known before the first paint, so the opening screen never flashes.
 { const q = new URLSearchParams(location.search).get("night"); let night = q === "1"; if (q === null) try { night = localStorage.getItem("pixel-office.night") === "true"; } catch { /* private window */ } document.documentElement.dataset.appearance = night ? "dark" : "light"; }
+// Whatever stops the office before it opens says so, instead of leaving the opening screen up forever.
+{ const stopped = (e) => {
+  const text = document.getElementById("loadingText"), why = e.reason?.message || e.message || (e.target?.tagName === "SCRIPT" && "a file didn't load");
+  if (text && why) text.textContent = /WebGL/i.test(why) ? "The office needs 3D graphics, and this browser has them turned off. Turn on hardware acceleration, or restart the browser." : `The office couldn't open. Reload the page to try again. (${why})`;
+};
+addEventListener("error", (e) => { if (e instanceof ErrorEvent || e.target?.tagName === "SCRIPT") stopped(e); }, true);
+addEventListener("unhandledrejection", stopped); }
 </script>
 <script type="importmap">
 { "imports": {
@@ -120,7 +127,8 @@ const MOBILE = matchMedia("(pointer: coarse)").matches || innerWidth < 800;
 let HIGH = q.get("q") ? q.get("q") === "high" : !MOBILE;
 // Track House is the office. The Synty campus stands in when its files are missing, or with ?campus=1.
 const house = await loadHouse(q, MOBILE);
-const plan = await import(house ? "./track-layout.mjs" : "./campus-layout.mjs");
+// Full paths: Safari resolves import() in a page's own script against the page's address, not <base>.
+const plan = await import(house ? "/office/track-layout.mjs" : "/office/campus-layout.mjs");
 const { W, D, LAYOUT, HALL, ROOMS, zone, DOORS, edgeKey, NOOK, partitions, ENTRANCE, OUTSIDE, blocked, wallBetween, canStep, SEATS, WORKSTATIONS, READING, CONFERENCE, STOOLS } = plan;
 const SPOTS = plan.SPOTS || { courier: { x: 11, z: 22 }, janitor: { x: 10, z: 12 }, report: { x: 21, z: 13 }, tidy: { x: 20, z: 17 }, patrol: [{ x: 10, z: 13 }, { x: 4, z: 6 }, { x: 20, z: 6 }], boss: { x: 17, z: 9 } };
 const PAD = plan.PAD || { x: 7.8, z: 4.8 };

@@ -1,6 +1,6 @@
 // Checks the office in a real browser. Start Pixel Office first. Each scenario has its own page and
 // they run a few at a time; `node tests/office3d-browser.cjs live` runs just the named ones.
-const { chromium } = require('playwright');
+const { chromium, webkit, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const base = process.env.OFFICE_TEST_URL || 'http://localhost:7012';
 const captureDir = process.env.OFFICE_SCREENSHOT_DIR;
@@ -221,6 +221,34 @@ const scenarios = {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => !__office.reducedMotion);
     assert.equal(await page.evaluate(() => __office.controls.enableDamping), true);
+  },
+
+  // Safari's engine, desktop and iPhone (needs `npx playwright install webkit`).
+  async safari() {
+    const browser = await webkit.launch();
+    try {
+      await Promise.all([{ viewport: { width: 1440, height: 900 } }, devices['iPhone 15']].map(async (options, i) => {
+        const page = await (await browser.newContext(options)).newPage(), errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await open(page, 'demo=1&q=low');
+        assert(await page.evaluate(() => !!__office.house && !document.getElementById('loading')));
+        await page.waitForTimeout(1000); await shot(page, `office-safari-${i}`);
+        assert.deepEqual(errors, []);
+      }));
+    } finally { await browser.close(); }
+  },
+
+  // A load that can't finish says so.
+  async stopped(page) {
+    const context = await page.context().browser().newContext(), other = await context.newPage(), text = other.locator('#loadingText');
+    await other.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : get.call(this, kind, ...rest); }; });
+    await other.goto(`${base}/?demo=1`);
+    await text.filter({ hasText: 'needs 3D graphics' }).waitFor();
+    const third = await context.newPage();
+    await third.route('**/track-layout.mjs', route => route.fulfill({ status: 404, body: '' }));
+    await third.goto(`${base}/?demo=1`);
+    await third.locator('#loadingText').filter({ hasText: "couldn't open" }).waitFor({ timeout: 60000 });
+    await context.close();
   },
 
   // With files missing, the licensed people or the whole licensed campus stand in.
